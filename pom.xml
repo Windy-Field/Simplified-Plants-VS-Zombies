@@ -45,6 +45,18 @@
             <scope>system</scope>
             <systemPath>${project.basedir}/lib/gson-2.11.0.jar</systemPath>
         </dependency>
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-classlib</artifactId>
+            <version>0.10.2</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-jso</artifactId>
+            <version>0.10.2</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -70,6 +82,26 @@
                         </manifest>
                     </archive>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.teavm</groupId>
+                <artifactId>teavm-maven-plugin</artifactId>
+                <version>0.10.2</version>
+                <executions>
+                    <execution>
+                        <id>web-client</id>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <phase>prepare-package</phase>
+                        <configuration>
+                            <mainClass>pvz.browser.BrowserGame</mainClass>
+                            <targetDirectory>${project.build.directory}/teavm</targetDirectory>
+                            <minifying>true</minifying>
+                            <debugInformationGenerated>false</debugInformationGenerated>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
