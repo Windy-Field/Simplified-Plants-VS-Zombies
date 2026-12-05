@@ -62,8 +62,9 @@ public class SunProducerActions {
         for (int index = 0; index < definition.sunCount; index = index + 1) {
             int sourceCenter = center - (definition.sunCount - 1) * 10 + index * 20;
             int targetX = sunTargetX - (definition.sunCount - 1) * 10 + index * 20;
-            state.suns.add(new Sun(sourceCenter, bottom, targetX, sunTargetY,
-                big, assets));
+            Sun sun = new Sun(sourceCenter, bottom, targetX, sunTargetY, big, assets);
+            sun.animationStart = state.time;
+            state.suns.add(sun);
         }
         plant.lastAction = state.time;
     }

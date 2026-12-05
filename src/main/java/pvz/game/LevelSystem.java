@@ -64,7 +64,9 @@ public class LevelSystem {
                 targetRow = random.nextInt(Layout.ROW_COUNT);
             }
             int bottom = Layout.ZOMBIE_FOOT_BASE + targetRow * Layout.CELL_HEIGHT;
-            state.zombies.add(new Zombie(spawn.name, targetRow, bottom, assets));
+            Zombie zombie = new Zombie(spawn.name, targetRow, bottom, assets);
+            zombie.animationStart = state.time;
+            state.zombies.add(zombie);
             state.nextSpawnIndex = state.nextSpawnIndex + 1;
             if (!state.firstZombieAlertPlayed) {
                 state.firstZombieAlertPlayed = true;
@@ -142,7 +144,9 @@ public class LevelSystem {
         int row = random.nextInt(Layout.ROW_COUNT);
         int center = Layout.SKY_SUN_COLUMN_CENTER + column * Layout.CELL_WIDTH;
         int bottom = Layout.ZOMBIE_FOOT_BASE + row * Layout.CELL_HEIGHT;
-        state.suns.add(new Sun(center, 0, center, bottom, true, assets));
+        Sun sun = new Sun(center, 0, center, bottom, true, assets);
+        sun.animationStart = state.time;
+        state.suns.add(sun);
         state.lastSkySun = state.time;
     }
 

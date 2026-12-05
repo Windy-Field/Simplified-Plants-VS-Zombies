@@ -452,7 +452,7 @@ public class GameRenderer {
             card.draw(painter, assets, time, Integer.MAX_VALUE, Layout.CHOOSER_CARD_SCALE, available);
         }
 
-        if (state.selected.size() == state.maxCards) {
+        if (state.selected.size() == state.maxCards && state.flyingCards.isEmpty()) {
             painter.drawImage(assets.image("StartButton"),
                 Layout.START_BUTTON_LEFT, Layout.START_BUTTON_TOP, null);
         }

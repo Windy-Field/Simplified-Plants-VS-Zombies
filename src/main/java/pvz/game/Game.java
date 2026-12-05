@@ -353,7 +353,10 @@ public class Game extends JPanel {
                 continue;
             }
             if (card.flyingToBar) {
-                state.selected.add(Integer.valueOf(card.index));
+                Integer plantId = Integer.valueOf(card.index);
+                if (state.selected.size() < state.maxCards && !state.selected.contains(plantId)) {
+                    state.selected.add(plantId);
+                }
             } else {
                 state.selected.remove(Integer.valueOf(card.index));
             }
@@ -548,6 +551,7 @@ public class Game extends JPanel {
             // （字段 x 存的是左沿，所以那儿存的是 ZOMBIE_START_X 减去半个画布宽）
             // 这里挪到展示位；用画布左沿对齐，和它出场时的摆法保持一致
             zombie.x = x;
+            zombie.animationStart = state.time;
             state.introZombies.add(zombie);
         }
     }
@@ -873,7 +877,7 @@ public class Game extends JPanel {
         if (state.introChooser && state.time - state.screenStart < Layout.CHOOSER_RISE_TIME) {
             return;
         }
-        if (state.selected.size() == state.maxCards) {
+        if (state.selected.size() == state.maxCards && state.flyingCards.isEmpty()) {
             BufferedImage button = assets.image("StartButton");
             Rectangle start = new Rectangle(Layout.START_BUTTON_LEFT, Layout.START_BUTTON_TOP,
                 button.getWidth(), button.getHeight());
@@ -902,13 +906,13 @@ public class Game extends JPanel {
                     state.audio.playEffect(SoundEffect.BLEEP);
                     return;
                 }
+                // 这张卡已经在飞了，就别重复触发，也不要重复播音效
+                if (!testMode && state.isFlying(plantIndex)) {
+                    return;
+                }
                 state.audio.playEffect(SoundEffect.SEED_LIFT);
                 if (testMode) {
                     state.selected.remove(position);
-                    return;
-                }
-                // 这张卡已经在飞了，就别重复触发
-                if (state.isFlying(plantIndex)) {
                     return;
                 }
                 // 不立即从 selected 移除，等动画完成后由 updateFlyingCards 处理
@@ -922,7 +926,8 @@ public class Game extends JPanel {
             }
         }
 
-        if (state.selected.size() >= state.maxCards) {
+        // 把正在飞向卡槽的卡片也算进已占槽位，防止快速连点超出上限
+        if (state.nextBarSlot() >= state.maxCards) {
             return;
         }
         // 再看是不是点在候选卡上；已经选过的卡不能再选一次
@@ -934,14 +939,14 @@ public class Game extends JPanel {
             Card card = chooserCard(index);
             boolean alreadyChosen = state.selected.contains(Integer.valueOf(index));
             if (card.bounds(assets, Layout.CHOOSER_CARD_SCALE).contains(x, y) && !alreadyChosen) {
+                // 这张卡已经在飞了，就别重复触发，也不要重复播音效
+                if (!testMode && state.isFlying(index)) {
+                    return;
+                }
                 state.audio.playEffect(SoundEffect.SEED_LIFT);
                 if (testMode) {
                     // 测试模式：立即加到 selected，跳过动画
                     state.selected.add(Integer.valueOf(index));
-                    return;
-                }
-                // 这张卡已经在飞了，就别重复触发
-                if (state.isFlying(index)) {
                     return;
                 }
                 // 目标位置要空出正在飞过来的卡所占的槽位，否则两张卡会飞到同一格

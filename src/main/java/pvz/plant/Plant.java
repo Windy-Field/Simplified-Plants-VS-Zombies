@@ -55,6 +55,7 @@ public class Plant extends Sprite {
         this.column = column;
         placed = time;
         stateStart = time;
+        animationStart = time;
 
         // 蘑菇类在白天要睡觉，睡觉时换成带 Sleep 后缀的动画
         if (day && definition.sleepsAtDay) {

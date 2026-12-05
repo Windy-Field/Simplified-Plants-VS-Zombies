@@ -127,17 +127,23 @@ public class ShooterActions {
                     continue;
                 }
                 int targetY = top + offset * Layout.CELL_HEIGHT;
-                state.bullets.add(new Bullet(bulletName, muzzleX, top, row, targetY, assets));
+                Bullet bullet = new Bullet(bulletName, muzzleX, top, row, targetY, assets);
+                bullet.animationStart = state.time;
+                state.bullets.add(bullet);
             }
             state.audio.playRandomEffect(SoundEffect.PEA_SHOOT_SOUNDS);
             return;
         }
 
-        state.bullets.add(new Bullet(bulletName, muzzleX, top, plant.row, top, assets));
+        Bullet firstBullet = new Bullet(bulletName, muzzleX, top, plant.row, top, assets);
+        firstBullet.animationStart = state.time;
+        state.bullets.add(firstBullet);
         // 双发射手的两颗子弹前后错开 40 像素，看起来就是连发两颗
         if (plant.name.equals("RepeaterPea")) {
             int secondLeft = muzzleX + 40;
-            state.bullets.add(new Bullet(bulletName, secondLeft, top, plant.row, top, assets));
+            Bullet secondBullet = new Bullet(bulletName, secondLeft, top, plant.row, top, assets);
+            secondBullet.animationStart = state.time;
+            state.bullets.add(secondBullet);
         }
         if (plant.name.equals("PuffShroom") || plant.name.equals("ScaredyShroom")) {
             state.audio.playEffect(SoundEffect.PUFF);

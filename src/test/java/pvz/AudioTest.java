@@ -55,6 +55,8 @@ public final class AudioTest {
         checkMuteAndStop();
         checkVolumeControls();
         checkSettingsDialog(assets, project);
+        checkAnimationClockSync(assets);
+        checkRapidCardSelectionCap(assets);
         checkInterfaceAndPlantingAudio(assets);
         checkCombatEffects(assets);
         System.out.println("PASS: Audio assets, BGM switching and sound effects");
@@ -367,6 +369,75 @@ public final class AudioTest {
         state.zombies.add(targetForCar);
         combat.updateAll();
         checkRecorded(state.audio, SoundEffect.LAWNMOWER);
+    }
+
+    /** 验证游戏时钟落后系统时间（例如暂停或切页）后，新建精灵仍能正常推进帧动画 */
+    private static void checkAnimationClockSync(Assets assets) throws Exception {
+        Game game = new Game(assets, 1, false, false);
+        GameState state = readState(game);
+        long laggedClock = System.currentTimeMillis() - 60000L;
+        state.time = laggedClock;
+        state.schedule.add(new pvz.zombie.ZombieSpawn(1000, 0, "Zombie"));
+
+        java.lang.reflect.Method buildIntro = Game.class.getDeclaredMethod("buildIntroZombies");
+        buildIntro.setAccessible(true);
+        buildIntro.invoke(game);
+
+        check(!state.introZombies.isEmpty(), "未能生成开场展示僵尸");
+        Zombie introZombie = state.introZombies.get(0);
+        check(introZombie.animationStart == laggedClock,
+            "开场展示僵尸未对齐游戏时钟");
+        BufferedImage frame0 = introZombie.picture(assets, laggedClock);
+        BufferedImage frame1 = introZombie.picture(assets, laggedClock + introZombie.frameInterval);
+        check(frame0 != frame1, "游戏时钟落后系统时间时，开场展示僵尸动画停在第 0 帧");
+
+        pvz.game.LevelSystem levelSystem = new pvz.game.LevelSystem(state, assets, new java.util.Random(1));
+        state.playStart = laggedClock - 2000L;
+        levelSystem.updateSpawnsAndDrops();
+        check(!state.zombies.isEmpty(), "未能按游戏时钟生成出怪僵尸");
+        check(state.zombies.get(0).animationStart == laggedClock,
+            "关卡出怪僵尸未对齐游戏时钟");
+
+        Plant plant = new Plant("Peashooter", Layout.columnCenter(0),
+            Layout.rowBottom(0), 0, 0, assets, laggedClock, true);
+        check(plant.animationStart == laggedClock, "新建植物未对齐游戏时钟");
+        game.stop();
+    }
+
+    /** 验证卡片还在飞行中时连续快速点击，不会多选超过关卡限制 */
+    private static void checkRapidCardSelectionCap(Assets assets) throws Exception {
+        Game game = new Game(assets, 2, false, false);
+        java.lang.reflect.Field testModeField = Game.class.getDeclaredField("testMode");
+        testModeField.setAccessible(true);
+        testModeField.set(game, Boolean.FALSE);
+
+        GameState state = readState(game);
+        state.screen = GameScreen.CHOOSE;
+        state.introChooser = false;
+        state.maxCards = 2;
+        state.selected.clear();
+        state.flyingCards.clear();
+        state.bannedPlants.clear();
+        state.requiredPlants.clear();
+
+        // 在同一时刻快速连续点击前 4 张候选卡，第 3、4 张应在起飞前就被拦截
+        for (int index = 0; index < 4; index = index + 1) {
+            int clickX = Layout.CHOOSER_LEFT + index * Layout.CHOOSER_COLUMN_SPACING + 15;
+            int clickY = Layout.CHOOSER_TOP + 15;
+            game.click(clickX, clickY);
+        }
+        check(state.flyingCards.size() == 2,
+            "快速连点选卡时允许同时起飞超过上限：" + state.flyingCards.size());
+
+        // 推进时间让在途卡片落地，确认最终选中数量严格等于上限 2
+        state.time = state.time + 500L;
+        java.lang.reflect.Method updateFlying = Game.class.getDeclaredMethod("updateFlyingCards");
+        updateFlying.setAccessible(true);
+        updateFlying.invoke(game);
+        check(state.flyingCards.isEmpty(), "飞行结束后未清空在途卡片");
+        check(state.selected.size() == 2,
+            "快速连点选卡落地后超过限制：" + state.selected.size());
+        game.stop();
     }
 
     /** 在无窗口测试环境下直接把按键通知传递给游戏面板注册的键盘监听器 */
