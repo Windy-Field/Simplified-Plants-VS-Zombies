@@ -2,6 +2,8 @@ package pvz.game;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.Random;
+import pvz.audio.SoundEffect;
 import pvz.plant.Plant;
 import pvz.world.Assets;
 import pvz.world.Bullet;
@@ -29,6 +31,9 @@ public class CombatSystem {
 
     /** 所有僵尸共用的行为入口，按统一顺序处理普通动作与特殊动作 */
     private final ZombieActions zombieActions;
+
+    /** 用于挑选同组随机受击音效 */
+    private final Random random = new Random();
 
     /**
      * 创建战斗系统
@@ -74,6 +79,11 @@ public class CombatSystem {
                 continue;
             }
             if (plant.tryTransformBullet(bullet, assets, state.time)) {
+                if (bullet.name.equals("PeaFire")) {
+                    state.audio.playEffect(SoundEffect.FIRE_PEA);
+                } else {
+                    state.audio.playEffect(SoundEffect.IGNITE);
+                }
                 return;
             }
         }
@@ -90,7 +100,11 @@ public class CombatSystem {
                 continue;
             }
             zombie.health = zombie.health - bullet.damage;
+            state.audio.playEffect(SoundEffect.hitSoundFor(zombie, random));
             if (bullet.ice) {
+                if (state.time >= zombie.slowedUntil) {
+                    state.audio.playEffect(SoundEffect.FROZEN);
+                }
                 zombie.slowedUntil = state.time + Layout.ZOMBIE_SLOW_DURATION;
             }
             bullet.explode(assets, state.time);
@@ -131,6 +145,9 @@ public class CombatSystem {
                 }
                 if (!carRect.intersects(zombie.collisionBox(assets, state.time))) {
                     continue;
+                }
+                if (!car.moving) {
+                    state.audio.playEffect(SoundEffect.LAWNMOWER);
                 }
                 car.moving = true;
                 ZombieEffects.die(zombie, assets, state, state.time, false);

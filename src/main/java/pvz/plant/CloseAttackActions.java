@@ -1,6 +1,7 @@
 package pvz.plant;
 
 import java.awt.Rectangle;
+import pvz.audio.SoundEffect;
 import pvz.game.GameState;
 import pvz.world.Assets;
 import pvz.world.Layout;
@@ -178,6 +179,7 @@ public class CloseAttackActions {
         plant.target = target;
         // 换完动画再挪位置：change 会因为画布大小不同而调整坐标
         placeSquashOnTarget(plant, target);
+        state.audio.playEffect(SoundEffect.SQUASH_HMM);
     }
 
     /**
@@ -215,6 +217,7 @@ public class CloseAttackActions {
         }
         if (plant.animation.equals("PotatoMineInit")) {
             plant.change("PotatoMine", assets, state.time);
+            state.audio.playEffect(SoundEffect.DIRT_RISE);
         }
     }
 
@@ -273,6 +276,7 @@ public class CloseAttackActions {
             blast(plant, zombie, 0, 55);
             plant.change("PotatoMineExplode", assets, state.time);
             plant.health = 0;
+            state.audio.playEffect(SoundEffect.POTATO_MINE);
             return true;
         }
         if (name.equals("Squash") && !plant.triggered) {
@@ -284,6 +288,7 @@ public class CloseAttackActions {
             plant.triggered = true;
             plant.stateStart = state.time;
             plant.target = zombie;
+            state.audio.playEffect(SoundEffect.CHOMP);
         }
         if (name.equals("Spikeweed") && state.time - plant.lastAction > Layout.SPIKEWEED_DAMAGE_INTERVAL) {
             zombie.health = zombie.health - Layout.SPIKEWEED_DAMAGE;
@@ -293,12 +298,14 @@ public class CloseAttackActions {
             zombie.health = zombie.health - Layout.BOWLING_DAMAGE;
             plant.triggered = true;
             plant.stateStart = state.time;
+            state.audio.playRandomEffect(SoundEffect.BOWLING_HIT_SOUNDS);
         }
         if (name.equals("RedWallNutBowling") && !plant.triggered) {
             plant.triggered = true;
             plant.stateStart = state.time;
             plant.change("RedWallNutBowlingExplode", assets, state.time);
             blast(plant, zombie, 1, 120);
+            state.audio.playEffect(SoundEffect.EXPLOSION);
         }
         return false;
     }
@@ -333,6 +340,7 @@ public class CloseAttackActions {
                         ZombieEffects.hitInstant(zombie, assets, state, state.time, false);
                     }
                 }
+                state.audio.playEffect(SoundEffect.GARGANTUAR_THUMP);
                 plant.health = 0;
             }
             return;

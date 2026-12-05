@@ -3,6 +3,7 @@ package pvz.game;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import pvz.audio.AudioManager;
 import pvz.plant.Card;
 import pvz.plant.Plant;
 import pvz.world.Bullet;
@@ -180,6 +181,21 @@ public class GameState {
     /** 记录草坪上哪些格子已经种了东西。true 表示被占用 */
     public final boolean[][] occupied = new boolean[Layout.ROW_COUNT][Layout.COLUMN_COUNT];
 
+    /** 本局游戏的音频播放器，默认关闭硬件播放以便纯状态测试直接创建 */
+    public AudioManager audio = new AudioManager(null, false);
+
+    /** 开局倒计时提示音是否已经触发，防止重复播放 */
+    public boolean introCountdownPlayed;
+
+    /** 本关第一只僵尸出场时的警报是否已经触发 */
+    public boolean firstZombieAlertPlayed;
+
+    /** 本关最后一波僵尸来袭的警报是否已经触发 */
+    public boolean finalWaveAlertPlayed;
+
+    /** 下一次允许播放僵尸环境低吼的时刻 */
+    public long nextGroanTime;
+
     /** 清空上一关留下的所有物体和记录，准备重新开始 */
     public void clearField() {
         plants.clear();
@@ -204,6 +220,10 @@ public class GameState {
         shovelSwingStart = 0;
         shovelSwingX = 0;
         shovelSwingY = 0;
+        introCountdownPlayed = false;
+        firstZombieAlertPlayed = false;
+        finalWaveAlertPlayed = false;
+        nextGroanTime = 0;
     }
 
     /**

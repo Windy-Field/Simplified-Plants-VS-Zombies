@@ -67,7 +67,7 @@ public class SelfCheckTest {
     private static final String[] SCREEN_IMAGES = {
         "MainMenu", "Adventure_0", "Adventure_1", "ChooserBackground",
         "MoveBackground", "PanelBackground", "StartButton", "GameVictory", "GameLoose", "car", "Boom",
-        "shovelSlot", "shovel"
+        "shovelSlot", "shovel", "OptionsMenuBack", "OptionsBackButton"
     };
 
     /** 关卡里会用到的动画名单 */
@@ -130,6 +130,7 @@ public class SelfCheckTest {
         LevelScreenshotTest.run(assets, project);
         AlmanacTest.run(assets, project);
         ConveyorRegressionTest.run(assets, project);
+        AudioTest.run(assets, project);
         checkInteraction(assets, project);
         checkLevelEditor(assets, project);
 

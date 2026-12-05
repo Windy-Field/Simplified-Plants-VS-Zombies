@@ -1,6 +1,7 @@
 package pvz.zombie;
 
 import java.awt.Rectangle;
+import pvz.audio.SoundEffect;
 import pvz.game.GameState;
 import pvz.plant.Plant;
 import pvz.world.Assets;
@@ -56,6 +57,7 @@ public final class ZombieEffects {
             zombie.explosionOrigin = zombie.collisionBox(assets, time);
             zombie.pendingDeathExplosion = explosion;
             zombie.die(assets, time, explosion);
+            state.audio.playEffect(SoundEffect.JACK_IN_THE_BOX);
             return;
         }
 
@@ -163,6 +165,7 @@ public final class ZombieEffects {
         effect.animationStart = time;
         effect.frameInterval = (int) Layout.DEFAULT_ANIMATION_INTERVAL;
         state.effects.add(effect);
+        state.audio.playEffect(SoundEffect.EXPLOSION);
     }
 
     /**

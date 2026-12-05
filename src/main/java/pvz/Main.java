@@ -1,5 +1,7 @@
 package pvz;
 
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -49,12 +51,29 @@ public class Main {
         /** 创建固定尺寸窗口，窗口打开后显示菜单，关卡由选关页确定 */
         public void run() {
             JFrame window = new JFrame("植物大战僵尸（Java 版） - Windy-Field / Octorange");
+            Game game = new Game(assets, level, true, false);
             window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            window.setContentPane(new Game(assets, level, true, false));
+            window.addWindowListener(new CloseGameWindow(game));
+            window.setContentPane(game);
             window.pack();
             window.setLocationRelativeTo(null);
             window.setResizable(false);
             window.setVisible(true);
+        }
+    }
+
+    /** 窗口关闭时主动停止游戏计时器和音频线程，避免残留声音 */
+    private static class CloseGameWindow extends WindowAdapter {
+        private final Game game;
+
+        /** 参数 game 是当前正在运行的游戏面板 */
+        CloseGameWindow(Game game) {
+            this.game = game;
+        }
+
+        /** 响应系统关闭窗口事件，立即回收计时器与音频资源 */
+        public void windowClosing(WindowEvent event) {
+            game.stop();
         }
     }
 }

@@ -22,6 +22,8 @@ import javax.swing.JPanel;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import pvz.audio.AudioManager;
+import pvz.audio.SoundEffect;
 import pvz.editor.LevelEditor;
 import pvz.level.Level;
 import pvz.level.LevelLoader;
@@ -72,6 +74,9 @@ public class Game extends JPanel {
     /** 图鉴单独管理浏览与动画，不把展示状态混入植物和僵尸的战斗对象 */
     private final Almanac almanac;
 
+    /** 音量设置面板与入口按钮管理器 */
+    private final SettingsDialog settingsDialog;
+
     /** 保存从当前游戏打开的编辑器，重复点击时恢复原窗口，避免未保存的关卡散落在多个窗口中 */
     private LevelEditor editorWindow;
 
@@ -117,15 +122,18 @@ public class Game extends JPanel {
         levelLoader = new LevelLoader(assets);
         levelSelection = new LevelSelection(assets);
         almanac = new Almanac(assets);
+        settingsDialog = new SettingsDialog(assets);
         plantActions = new PlantActions(assets, state);
         levelSystem = new LevelSystem(state, assets, new Random());
         combatSystem = new CombatSystem(state, assets);
         // 不启动计时器就说明是测试在手动推帧，这时跳过选卡的飞行动画更省事
         testMode = !runTimer;
+        state.audio = new AudioManager(assets.audioDirectory(), !testMode);
         state.levelNumber = firstLevel;
         // 游戏时钟和真实时钟从同一个点起步，之后游戏时钟按倍率累加
         state.time = System.currentTimeMillis();
         state.lastRealTime = state.time;
+        syncMusic();
 
         setPreferredSize(new Dimension(Layout.WINDOW_WIDTH, Layout.WINDOW_HEIGHT));
         setFocusable(true);
@@ -155,11 +163,30 @@ public class Game extends JPanel {
         /** 参数 event 提供按钮和坐标；先获取焦点，让键盘选关立即可用 */
         public void mousePressed(MouseEvent event) {
             requestFocusInWindow();
+            if (settingsDialog.isOpen()) {
+                if (event.getButton() == MouseEvent.BUTTON1) {
+                    settingsDialog.mousePressed(event.getX(), event.getY(), state.audio);
+                    repaint();
+                }
+                return;
+            }
             if (event.getButton() == MouseEvent.BUTTON3) {
+                boolean hadSelection = state.heldCard != null || state.heldShovel;
                 state.heldCard = null;
                 state.heldShovel = false;
+                if (hadSelection) {
+                    state.audio.playEffect(SoundEffect.TAP);
+                }
             } else if (event.getButton() == MouseEvent.BUTTON1) {
                 handleClick(event.getX(), event.getY(), event.getClickCount());
+            }
+        }
+
+        /** 松开鼠标时结束设置界面的滑块拖动并触发试听 */
+        public void mouseReleased(MouseEvent event) {
+            if (settingsDialog.isOpen()) {
+                settingsDialog.mouseReleased(state.audio);
+                repaint();
             }
         }
     }
@@ -172,9 +199,13 @@ public class Game extends JPanel {
             state.mouseY = event.getY();
         }
 
-        /** 参数 event 是拖动位置，复用普通移动避免两条路径不一致 */
+        /** 参数 event 是拖动位置，若设置弹窗打开则同步调整音量滑块 */
         public void mouseDragged(MouseEvent event) {
             mouseMoved(event);
+            if (settingsDialog.isOpen()) {
+                settingsDialog.mouseDragged(event.getX(), event.getY(), state.audio);
+                repaint();
+            }
         }
     }
 
@@ -182,17 +213,40 @@ public class Game extends JPanel {
     private class SelectionKeyListener extends KeyAdapter {
         /** 参数 event 提供键码；导航后请求重绘，使键盘选中反馈立即出现 */
         public void keyPressed(KeyEvent event) {
+            if (settingsDialog.isOpen()) {
+                settingsDialog.keyPressed(event.getKeyCode(), state.audio);
+                event.consume();
+                repaint();
+                return;
+            }
+            if (event.getKeyCode() == KeyEvent.VK_O
+                    && SettingsDialog.entryButtonBounds(state.screen) != null) {
+                state.audio.playEffect(SoundEffect.BUTTON_CLICK);
+                settingsDialog.open();
+                event.consume();
+                repaint();
+                return;
+            }
+            if (event.getKeyCode() == KeyEvent.VK_M) {
+                state.audio.toggleMute();
+                repaint();
+                return;
+            }
             if (state.screen == GameScreen.ALMANAC) {
                 if (almanac.keyPressed(event.getKeyCode(), state.time)) {
                     state.screen = GameScreen.MENU;
                 }
+                state.audio.playEffect(SoundEffect.TAP);
+                syncMusic();
                 event.consume();
                 repaint();
             } else if (state.screen == GameScreen.LEVEL_SELECT) {
                 applySelectionAction(levelSelection.keyPressed(event.getKeyCode()));
+                syncMusic();
                 repaint();
             } else if (event.getKeyCode() == KeyEvent.VK_ESCAPE
                     && GameScreen.canReturnToSelection(state.screen)) {
+                state.audio.playEffect(SoundEffect.BUTTON_CLICK);
                 returnToLevelSelection();
             }
         }
@@ -205,6 +259,12 @@ public class Game extends JPanel {
      * 画面刷新率不变，只有战斗逻辑和动画跟着倍率变化
      */
     private void tick() {
+        if (settingsDialog.isOpen()) {
+            // 打开设置弹窗期间保持真实时钟同步，防止关闭后关卡按暂停期间的总耗时猛跳
+            state.lastRealTime = System.currentTimeMillis();
+            repaint();
+            return;
+        }
         long realElapsed = elapsedSinceLastFrame();
         if (state.screen == GameScreen.PLAY) {
             advancePlayBy(realElapsed * state.speedMultiplier);
@@ -235,6 +295,7 @@ public class Game extends JPanel {
                 state.screen = GameScreen.MENU;
             }
         }
+        syncMusic();
         repaint();
     }
 
@@ -272,6 +333,7 @@ public class Game extends JPanel {
         }
         state.screen = GameScreen.MENU;
         state.levelNumber = 0;
+        syncMusic();
     }
 
     /**
@@ -402,6 +464,7 @@ public class Game extends JPanel {
         state.lastSkySun = state.time;
         // 让第一张传送带卡片立即就能出，所以故意往前挪一点
         state.lastCardTime = state.time - Layout.CONVEYOR_CARD_INTERVAL - 1;
+        syncMusic();
     }
 
     /**
@@ -419,11 +482,18 @@ public class Game extends JPanel {
                 // 正常关卡还是要过一遍选卡界面，自检要点卡槽
                 state.screen = GameScreen.CHOOSE;
                 launchRequiredCards();
+                syncMusic();
             } else {
                 startPlay();
             }
             return;
         }
+
+        // 先把画面切到开场演出并立即切歌，让音乐在镜头开始移动的瞬间同时起播
+        state.introReturning = false;
+        state.introChooser = false;
+        state.screen = GameScreen.INTRO;
+        syncMusic();
 
         // 卡槽的卡先清空：正常关卡等玩家挑完卡才由 beginIntroReturn 摆好；
         // 传送带和保龄球的卡由游戏逻辑自己发，演出期间先空着
@@ -431,9 +501,6 @@ public class Game extends JPanel {
         buildIntroZombies();
         state.cameraOffset = Layout.CAMERA_LEFT_OFFSET;
         state.introStart = state.time;
-        state.introReturning = false;
-        state.introChooser = false;
-        state.screen = GameScreen.INTRO;
     }
 
     /**
@@ -577,10 +644,25 @@ public class Game extends JPanel {
 
     /** 参数 x、y 是点击位置，clickCount 是连击次数；鼠标和自检共用分派逻辑，保留双击选关 */
     private void handleClick(int x, int y, int clickCount) {
+        if (settingsDialog.isOpen()) {
+            settingsDialog.mousePressed(x, y, state.audio);
+            settingsDialog.mouseReleased(state.audio);
+            repaint();
+            return;
+        }
+        Rectangle settingsButton = SettingsDialog.entryButtonBounds(state.screen);
+        if (settingsButton != null && settingsButton.contains(x, y)) {
+            state.audio.playEffect(SoundEffect.BUTTON_CLICK);
+            settingsDialog.open();
+            repaint();
+            return;
+        }
         if (state.screen == GameScreen.ALMANAC) {
             if (almanac.click(x, y, state.time)) {
                 state.screen = GameScreen.MENU;
             }
+            state.audio.playEffect(SoundEffect.TAP);
+            syncMusic();
             repaint();
             return;
         }
@@ -589,12 +671,14 @@ public class Game extends JPanel {
                 Layout.RETURN_SELECTION_TOP, Layout.RETURN_SELECTION_WIDTH,
                 Layout.RETURN_SELECTION_HEIGHT);
             if (button.contains(x, y)) {
+                state.audio.playEffect(SoundEffect.BUTTON_CLICK);
                 returnToLevelSelection();
                 return;
             }
         }
         if (state.screen == GameScreen.LEVEL_SELECT) {
             applySelectionAction(levelSelection.click(x, y, clickCount));
+            syncMusic();
             repaint();
             return;
         }
@@ -619,6 +703,8 @@ public class Game extends JPanel {
             state.startingMenu = false;
             almanac.open(state.time);
             state.screen = GameScreen.ALMANAC;
+            state.audio.playEffect(SoundEffect.TAP);
+            syncMusic();
             repaint();
             return;
         }
@@ -626,9 +712,13 @@ public class Game extends JPanel {
             Layout.MENU_BUTTON_WIDTH, Layout.MENU_BUTTON_HEIGHT);
         if (option.contains(x, y)) {
             if (testMode) {
+                state.audio.playEffect(SoundEffect.GRAVE_BUTTON);
+                state.audio.playEffect(SoundEffect.EVIL_LAUGH);
                 openLevelSelection();
                 return;
             }
+            state.audio.playEffect(SoundEffect.GRAVE_BUTTON);
+            state.audio.playEffect(SoundEffect.EVIL_LAUGH);
             state.startingMenu = true;
             state.screenStart = state.time;
         }
@@ -667,6 +757,7 @@ public class Game extends JPanel {
         levelSelection.open(state.levelNumber);
         state.startingMenu = false;
         state.screen = GameScreen.LEVEL_SELECT;
+        syncMusic();
     }
 
     /** 放弃当前战斗后回到选关，清空对象和动画状态，重选当前关卡时从头开始 */
@@ -705,13 +796,17 @@ public class Game extends JPanel {
     /** 参数 action 来自选关输入；编辑使用当前选择，只有开始时才载入战斗 */
     private void applySelectionAction(String action) {
         if (action.equals("back")) {
+            state.audio.playEffect(SoundEffect.BUTTON_CLICK);
             state.screen = GameScreen.MENU;
+            syncMusic();
         } else if (action.equals("edit")) {
+            state.audio.playEffect(SoundEffect.BUTTON_CLICK);
             int level = levelSelection.selectedLevel();
             if (level >= 0) {
                 openEditor(level);
             }
         } else if (action.equals("start")) {
+            state.audio.playEffect(SoundEffect.BUTTON_CLICK);
             int level = levelSelection.selectedLevel();
             if (level >= 0) {
                 state.levelNumber = level;
@@ -783,6 +878,7 @@ public class Game extends JPanel {
             Rectangle start = new Rectangle(Layout.START_BUTTON_LEFT, Layout.START_BUTTON_TOP,
                 button.getWidth(), button.getHeight());
             if (start.contains(x, y)) {
+                state.audio.playEffect(SoundEffect.GRAVE_BUTTON);
                 // 演出里的选卡界面：先让背包沉回画面下方，沉完才轮到镜头移回草坪
                 // 直接载入选卡界面的老路子（自检）没有演出，点开始就是直接开打
                 if (state.introChooser) {
@@ -803,8 +899,10 @@ public class Game extends JPanel {
             if (card.bounds(assets, Layout.CARD_SCALE).contains(x, y)) {
                 // 必选植物是关卡强加的，玩家点不掉
                 if (state.requiredPlants.contains(Integer.valueOf(plantIndex))) {
+                    state.audio.playEffect(SoundEffect.BLEEP);
                     return;
                 }
+                state.audio.playEffect(SoundEffect.SEED_LIFT);
                 if (testMode) {
                     state.selected.remove(position);
                     return;
@@ -836,6 +934,7 @@ public class Game extends JPanel {
             Card card = chooserCard(index);
             boolean alreadyChosen = state.selected.contains(Integer.valueOf(index));
             if (card.bounds(assets, Layout.CHOOSER_CARD_SCALE).contains(x, y) && !alreadyChosen) {
+                state.audio.playEffect(SoundEffect.SEED_LIFT);
                 if (testMode) {
                     // 测试模式：立即加到 selected，跳过动画
                     state.selected.add(Integer.valueOf(index));
@@ -894,6 +993,11 @@ public class Game extends JPanel {
         }
         state.heldCard = null;
         state.heldShovel = !state.heldShovel;
+        if (state.heldShovel) {
+            state.audio.playEffect(SoundEffect.SHOVEL);
+        } else {
+            state.audio.playEffect(SoundEffect.TAP);
+        }
         return true;
     }
 
@@ -927,6 +1031,7 @@ public class Game extends JPanel {
             return false;
         }
         state.speedMultiplier = nextSpeedMultiplier(state.speedMultiplier);
+        state.audio.playEffect(SoundEffect.BUTTON_CLICK);
         return true;
     }
 
@@ -953,6 +1058,7 @@ public class Game extends JPanel {
             Rectangle bounds = sun.bounds(assets, state.time);
             if (bounds.contains(x, y)) {
                 sun.startCollect(assets, state.time);
+                state.audio.playEffect(SoundEffect.POINTS);
                 return true;
             }
         }
@@ -969,6 +1075,7 @@ public class Game extends JPanel {
             // 传送带和保龄球模式不花阳光、也没有冷却，直接就能拿
             if (state.barType != Layout.BAR_NORMAL) {
                 state.heldCard = card;
+                state.audio.playEffect(SoundEffect.SEED_LIFT);
                 return;
             }
             PlantDefinition definition = PlantCatalog.definitionAt(card.index);
@@ -976,6 +1083,9 @@ public class Game extends JPanel {
             boolean cooledDown = state.time - card.lastUsed > definition.cooldown;
             if (enoughSun && cooledDown) {
                 state.heldCard = card;
+                state.audio.playEffect(SoundEffect.SEED_LIFT);
+            } else {
+                state.audio.playEffect(SoundEffect.BLEEP);
             }
             return;
         }
@@ -986,6 +1096,7 @@ public class Game extends JPanel {
         // 点回卡槽那一条就当作取消
         if (y < Layout.PLAY_CARD_BAR_BOTTOM) {
             state.heldCard = null;
+            state.audio.playEffect(SoundEffect.TAP);
             return;
         }
 
@@ -1021,6 +1132,11 @@ public class Game extends JPanel {
             // 传送带上的卡用掉一张就少一张
             state.cards.remove(state.heldCard);
         }
+        if (state.barType == Layout.BAR_BOWLING) {
+            state.audio.playEffect(SoundEffect.BOWLING);
+        } else {
+            state.audio.playRandomEffect(SoundEffect.PLANT_SOUNDS);
+        }
         state.heldCard = null;
     }
 
@@ -1042,6 +1158,7 @@ public class Game extends JPanel {
                 state.shovelSwingStart = state.time;
                 state.shovelSwingX = x;
                 state.shovelSwingY = y;
+                state.audio.playEffect(SoundEffect.PLANT_1);
                 return true;
             }
         }
@@ -1063,6 +1180,46 @@ public class Game extends JPanel {
             state.levelNumber = state.levelNumber + 1;
             state.screen = GameScreen.VICTORY;
             state.screenStart = state.time;
+            state.audio.stopMusic();
+            state.audio.playEffect(SoundEffect.WIN_MUSIC);
+        }
+    }
+
+    /** 按当前画面和关卡模式同步背景音乐，在开局倒计时阶段切换为倒计时提示音 */
+    private void syncMusic() {
+        if (state.screen == GameScreen.MENU || state.screen == GameScreen.LEVEL_SELECT) {
+            state.audio.playMusic(SoundEffect.BGM_MENU);
+            return;
+        }
+        if (state.screen == GameScreen.ALMANAC) {
+            state.audio.playMusic(SoundEffect.BGM_ALMANAC);
+            return;
+        }
+        if (state.screen == GameScreen.CHOOSE) {
+            state.audio.playMusic(SoundEffect.BGM_CHOOSE);
+            return;
+        }
+        if (state.screen == GameScreen.INTRO) {
+            if (!state.introReturning) {
+                state.audio.playMusic(SoundEffect.BGM_CHOOSE);
+                return;
+            }
+            long elapsed = state.time - state.introReturnStart;
+            long countdownDelay = Layout.introCountdownDelay(state.barType);
+            if (elapsed >= countdownDelay && !state.introCountdownPlayed) {
+                state.introCountdownPlayed = true;
+                state.audio.stopMusic();
+                state.audio.playEffect(SoundEffect.READY_SET_PLANT);
+            }
+            return;
+        }
+        if (state.screen == GameScreen.PLAY) {
+            String battleMusic = SoundEffect.battleMusicFor(state.barType, state.backgroundIndex);
+            state.audio.playMusic(battleMusic);
+            return;
+        }
+        if (state.screen == GameScreen.VICTORY || state.screen == GameScreen.LOSS) {
+            state.audio.stopMusic();
         }
     }
 
@@ -1084,6 +1241,10 @@ public class Game extends JPanel {
             levelSelection.draw(painter);
         } else {
             renderer.draw(painter, state.screen, state.time, state, developerMode);
+        }
+        settingsDialog.drawEntryButton(painter, state.screen);
+        if (settingsDialog.isOpen()) {
+            settingsDialog.drawOverlay(painter, state.audio, state.mouseX, state.mouseY);
         }
         painter.dispose();
     }
@@ -1111,6 +1272,7 @@ public class Game extends JPanel {
      */
     public void stop() {
         timer.stop();
+        state.audio.stopAll();
     }
 
     /**

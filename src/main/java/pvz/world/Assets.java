@@ -100,6 +100,8 @@ public class Assets {
         single("AlmanacPlantCard", "new_assets/UniqueAssets/Extras/Almanac_PlantCard.png");
         single("AlmanacZombieCard", "new_assets/UniqueAssets/Extras/Almanac_ZombieCard.png");
         single("AlmanacMenu", "new_assets/UniqueAssets/Extras/SelectorScreen_Almanac.png");
+        single("OptionsMenuBack", "new_assets/UniqueAssets/Extras/OptionsMenuback32.png");
+        single("OptionsBackButton", "new_assets/UniqueAssets/Extras/OptionsBackButton32.png");
     }
 
     /**
@@ -769,6 +771,11 @@ public class Assets {
     /** 返回某个关卡的 JSON 文件位置 */
     public Path levelPath(int number) {
         return root.resolve("levels/level_" + number + ".json");
+    }
+
+    /** 返回存放 WAV 背景音乐与音效文件的目录 */
+    public Path audioDirectory() {
+        return root.resolve("audio").resolve("wav");
     }
 
     /** 取出动画的帧列表，不存在时明确报错 */

@@ -2,6 +2,7 @@ package pvz.plant;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import pvz.audio.SoundEffect;
 import pvz.game.GameState;
 import pvz.world.Assets;
 import pvz.world.Layout;
@@ -86,12 +87,14 @@ public class InstantPlantActions {
             }
             // 再换成爆炸的火球。不换的话樱桃只是原地闪两下就凭空没了，看不出炸过
             explodeInPlace(plant, "CherryBombExplode");
+            state.audio.playEffect(SoundEffect.CHERRY_BOMB);
             return;
         }
 
         if (plant.name.equals("Jalapeno")) {
             // 火舌从草坪左沿铺开，横向对齐草坪而不是格子中心
             explodeAcrossLawn(plant, "JalapenoExplode");
+            state.audio.playEffect(SoundEffect.JALAPENO);
             // 烧一整行。这里只按行号找目标，和植物自己的坐标无关，
             // 所以放在换图之后判也不会偏（不像樱桃炸弹要按位置算距离）
             for (Zombie zombie : state.zombies) {
@@ -110,6 +113,7 @@ public class InstantPlantActions {
         }
         plant.scale = ICE_SHROOM_SNOW_SCALE;
         centerOnScreen(plant, "IceShroomSnow");
+        state.audio.playEffect(SoundEffect.FROZEN);
     }
 
     /**

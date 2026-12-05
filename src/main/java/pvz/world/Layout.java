@@ -521,6 +521,24 @@ public final class Layout {
     public static final int RETURN_SELECTION_WIDTH = 108;
     public static final int RETURN_SELECTION_HEIGHT = 32;
 
+    /** 主菜单右上角设置按钮坐标 */
+    public static final int SETTINGS_MENU_LEFT = 688;
+    public static final int SETTINGS_MENU_TOP = 12;
+    public static final int SETTINGS_MENU_WIDTH = 96;
+    public static final int SETTINGS_MENU_HEIGHT = 34;
+
+    /** 选关页面左上角设置按钮坐标，避开原有返回与翻页按钮 */
+    public static final int SETTINGS_SELECT_LEFT = 16;
+    public static final int SETTINGS_SELECT_TOP = 28;
+    public static final int SETTINGS_SELECT_WIDTH = 76;
+    public static final int SETTINGS_SELECT_HEIGHT = 34;
+
+    /** 关卡内设置按钮放在返回选关按钮正下方 */
+    public static final int SETTINGS_PLAY_LEFT = RETURN_SELECTION_LEFT;
+    public static final int SETTINGS_PLAY_TOP = RETURN_SELECTION_TOP + RETURN_SELECTION_HEIGHT + 4;
+    public static final int SETTINGS_PLAY_WIDTH = RETURN_SELECTION_WIDTH;
+    public static final int SETTINGS_PLAY_HEIGHT = RETURN_SELECTION_HEIGHT;
+
     /**
      * 游戏内部实际使用的速度倍率，按按钮时在这几个值之间轮换
      *

@@ -1,6 +1,7 @@
 package pvz.zombie;
 
 import java.awt.Rectangle;
+import pvz.audio.SoundEffect;
 import pvz.game.GameScreen;
 import pvz.game.GameState;
 import pvz.plant.Plant;
@@ -67,6 +68,9 @@ public class ZombieActions {
             zombie.helmet = false;
             zombie.speed = zombie.speedAfterHelmet;
             zombie.change(zombie.stateAnimation(zombie.attacking), assets, state.time);
+            if (zombie.name.equals("NewspaperZombie")) {
+                state.audio.playEffect(SoundEffect.NEWSPAPER_RARRGH);
+            }
         }
         if (!zombie.armLost && zombie.health <= Layout.ZOMBIE_ARM_LOST_HEALTH) {
             zombie.armLost = true;
@@ -243,6 +247,9 @@ public class ZombieActions {
         if (opponent != null) {
             opponent.health = opponent.health - Layout.ZOMBIE_BITE_DAMAGE;
         }
+        if (prey != null || opponent != null) {
+            state.audio.playRandomEffect(SoundEffect.CHOMP_SOUNDS);
+        }
         zombie.lastAttack = state.time;
     }
 
@@ -267,6 +274,11 @@ public class ZombieActions {
     private void checkOutOfScreen(Zombie zombie) {
         Rectangle bounds = zombie.bounds(assets, state.time);
         if (!zombie.hypno && bounds.getMaxX() < 0) {
+            if (state.screen != GameScreen.LOSS) {
+                state.audio.stopMusic();
+                state.audio.playEffect(SoundEffect.SCREAM);
+                state.audio.playEffect(SoundEffect.LOSE_MUSIC);
+            }
             state.screen = GameScreen.LOSS;
             state.screenStart = state.time;
         }
@@ -384,6 +396,7 @@ public class ZombieActions {
             if (opponent != null) {
                 opponent.health = opponent.health - Layout.GARGANTUAR_SMASH_DAMAGE;
             }
+            state.audio.playEffect(SoundEffect.GARGANTUAR_THUMP);
         }
         long duration = (long) assets.count(giant.animation) * giant.frameInterval;
         if (giant.actionElapsed >= duration) {

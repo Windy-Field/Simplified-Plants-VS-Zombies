@@ -2,6 +2,7 @@ package pvz.game;
 
 import java.util.Random;
 import java.awt.Rectangle;
+import pvz.audio.SoundEffect;
 import pvz.plant.Card;
 import pvz.plant.Cards;
 import pvz.world.Assets;
@@ -48,6 +49,7 @@ public class LevelSystem {
         refillConveyor();
         slideConveyorCards();
         dropSkySun();
+        playAmbientGroan();
     }
 
     /** 按出场表放出所有到时间的僵尸 */
@@ -64,6 +66,17 @@ public class LevelSystem {
             int bottom = Layout.ZOMBIE_FOOT_BASE + targetRow * Layout.CELL_HEIGHT;
             state.zombies.add(new Zombie(spawn.name, targetRow, bottom, assets));
             state.nextSpawnIndex = state.nextSpawnIndex + 1;
+            if (!state.firstZombieAlertPlayed) {
+                state.firstZombieAlertPlayed = true;
+                state.audio.playEffect(SoundEffect.AWOOGA);
+            }
+            if (!state.finalWaveAlertPlayed && state.schedule.size() >= 8) {
+                int finalThreshold = state.schedule.size() * 85 / 100;
+                if (state.nextSpawnIndex >= finalThreshold) {
+                    state.finalWaveAlertPlayed = true;
+                    state.audio.playEffect(SoundEffect.FINAL_WAVE);
+                }
+            }
         }
     }
 
@@ -131,6 +144,29 @@ public class LevelSystem {
         int bottom = Layout.ZOMBIE_FOOT_BASE + row * Layout.CELL_HEIGHT;
         state.suns.add(new Sun(center, 0, center, bottom, true, assets));
         state.lastSkySun = state.time;
+    }
+
+    /** 场上有存活敌方僵尸时，间隔随机播放僵尸低吼声以贴近原版氛围 */
+    private void playAmbientGroan() {
+        boolean hasEnemy = false;
+        for (Zombie zombie : state.zombies) {
+            if (zombie.alive && !zombie.dying && !zombie.hypno) {
+                hasEnemy = true;
+                break;
+            }
+        }
+        if (!hasEnemy) {
+            return;
+        }
+        if (state.nextGroanTime == 0) {
+            state.nextGroanTime = state.time + 6000 + random.nextInt(5000);
+            return;
+        }
+        if (state.time < state.nextGroanTime) {
+            return;
+        }
+        state.audio.playRandomEffect(SoundEffect.GROAN_SOUNDS);
+        state.nextGroanTime = state.time + 8000 + random.nextInt(6000);
     }
 
     /**

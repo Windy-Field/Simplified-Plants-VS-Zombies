@@ -1,6 +1,7 @@
 package pvz.plant;
 
 import java.awt.Rectangle;
+import pvz.audio.SoundEffect;
 import pvz.game.GameState;
 import pvz.world.Assets;
 import pvz.world.Bullet;
@@ -128,6 +129,7 @@ public class ShooterActions {
                 int targetY = top + offset * Layout.CELL_HEIGHT;
                 state.bullets.add(new Bullet(bulletName, muzzleX, top, row, targetY, assets));
             }
+            state.audio.playRandomEffect(SoundEffect.PEA_SHOOT_SOUNDS);
             return;
         }
 
@@ -136,6 +138,11 @@ public class ShooterActions {
         if (plant.name.equals("RepeaterPea")) {
             int secondLeft = muzzleX + 40;
             state.bullets.add(new Bullet(bulletName, secondLeft, top, plant.row, top, assets));
+        }
+        if (plant.name.equals("PuffShroom") || plant.name.equals("ScaredyShroom")) {
+            state.audio.playEffect(SoundEffect.PUFF);
+        } else {
+            state.audio.playRandomEffect(SoundEffect.PEA_SHOOT_SOUNDS);
         }
     }
 
