@@ -27,7 +27,7 @@ import javax.sound.sampled.SourceDataLine;
  * 背景音乐使用后台线程流式循环播放，短音效把解码后的音频缓存进内存以降低卡顿
  * 在测试模式或无声卡环境中自动跳过硬件输出，同时保留切歌与音效触发记录供核对
  */
-public class AudioManager {
+public class AudioManager implements AudioService {
     /** 音乐默认音量百分比（0 到 100） */
     public static final int DEFAULT_MUSIC_VOLUME = 75;
 

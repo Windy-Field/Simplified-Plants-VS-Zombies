@@ -61,7 +61,7 @@ public final class PlantCatalog {
             1, 0, 0, 0, null, new BulletTransformation[0]),
         new PlantDefinition("HypnoShroom", "card_hypnoshroom", 75, 30000,
             Layout.FRAGILE_PLANT_HEALTH, true, true, PlantActionType.NONE, false,
-            0, 0, 0, 0, null, new BulletTransformation[0]),
+            0, 0, 0, 0, null, new BulletTransformation[0], true),
         new PlantDefinition("ScaredyShroom", "card_scaredyshroom", 25, 7500,
             Layout.DEFAULT_PLANT_HEALTH, true, true, PlantActionType.SHOOTER, false,
             0, 0, 0, 0, null, new BulletTransformation[0]),

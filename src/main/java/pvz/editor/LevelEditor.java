@@ -1,19 +1,15 @@
 package pvz.editor;
 
-import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Point;
-import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -67,12 +63,6 @@ import pvz.world.Layout;
 public class LevelEditor extends JFrame implements EditorDragController {
     /** 编号选择框与保存范围共用上限，避免一处扩展后另一处仍按旧范围检查 */
     private static final int MAX_LEVEL_NUMBER = 99;
-
-    /** 拖动时跟着鼠标走的那个僵尸画多大 */
-    private static final int DRAG_ICON_HEIGHT = 56;
-
-    /** 拖动时跟着鼠标走的僵尸画得稍微透一点，免得挡住底下的格子 */
-    private static final float DRAG_ICON_ALPHA = 0.8f;
 
     /** 界面文字的字号，和 Windows 自带程序差不多大 */
     private static final int INTERFACE_FONT_SIZE = 12;
@@ -197,9 +187,6 @@ public class LevelEditor extends JFrame implements EditorDragController {
      */
     private boolean updatingFields;
 
-    /** 此刻是不是正拖着一只僵尸 */
-    private boolean dragging;
-
     /** 正在拖的僵尸品种 */
     private String dragKind;
 
@@ -211,8 +198,8 @@ public class LevelEditor extends JFrame implements EditorDragController {
 
     private int dragFromWave = -1;
 
-    /** 鼠标当前位置，换算成了玻璃面板的坐标，用来画跟手的那只僵尸 */
-    private Point dragPoint;
+    /** 顶层拖拽玻璃面板，负责绘制跟手图标和数量角标 */
+    private EditorDragOverlay dragOverlay;
 
     /**
      * 创建并布置好编辑器窗口
@@ -650,27 +637,9 @@ public class LevelEditor extends JFrame implements EditorDragController {
      * 事件就会照常落到底下的网格和列表上
      */
     private void installGlassPane() {
-        JComponent glass = new DragGlassPane();
-        glass.setOpaque(false);
-        setGlassPane(glass);
-        glass.setVisible(true);
-    }
-
-    /**
-     * 在跟手的僵尸旁边标出正在搬几只
-     *
-     * 参数：painter 是画笔；image 是僵尸图标；left、top 是图标的左上角
-     */
-    private void drawDragCount(Graphics2D painter, BufferedImage image, int left, int top) {
-        // 数字要看得清楚，所以把前面调低的透明度改回不透明
-        painter.setComposite(AlphaComposite.SrcOver);
-        int badgeLeft = left + image.getWidth() - 8;
-        int badgeTop = top + image.getHeight() - 16;
-        painter.setColor(new Color(0xC2, 0x43, 0x2E));
-        painter.fillRoundRect(badgeLeft, badgeTop, 34, 18, 8, 8);
-        painter.setColor(Color.WHITE);
-        painter.setFont(getFont().deriveFont(Font.BOLD, 12f));
-        painter.drawString("× " + dragCount, badgeLeft + 5, badgeTop + 13);
+        dragOverlay = new EditorDragOverlay(icons);
+        setGlassPane(dragOverlay);
+        dragOverlay.setVisible(true);
     }
 
     /** 给所有参数控件挂上监听：用户一改，就把新值收进关卡数据 */
@@ -875,7 +844,7 @@ public class LevelEditor extends JFrame implements EditorDragController {
      * 返回：正在拖动就返回真
      */
     public boolean isDragging() {
-        return dragging;
+        return dragOverlay.isDragging();
     }
 
     /**
@@ -885,7 +854,6 @@ public class LevelEditor extends JFrame implements EditorDragController {
      *       screenPoint 是鼠标在屏幕上的位置
      */
     public void beginDrag(String kind, int count, int fromRow, int fromWave, Point screenPoint) {
-        dragging = true;
         dragKind = kind;
         dragCount = Math.max(1, count);
         dragFromRow = fromRow;
@@ -900,7 +868,8 @@ public class LevelEditor extends JFrame implements EditorDragController {
      * 参数：screenPoint 是鼠标在屏幕上的位置
      */
     public void updateDrag(Point screenPoint) {
-        dragPoint = toGlassPoint(screenPoint);
+        Point dragPoint = toGlassPoint(screenPoint);
+        dragOverlay.showDrag(dragKind, dragCount, dragPoint);
 
         int[] cell = cellAtScreen(screenPoint);
         if (cell == null) {
@@ -908,7 +877,6 @@ public class LevelEditor extends JFrame implements EditorDragController {
         } else {
             grid.setDropTarget(cell[0], cell[1]);
         }
-        getGlassPane().repaint();
     }
 
     /**
@@ -953,15 +921,13 @@ public class LevelEditor extends JFrame implements EditorDragController {
 
     /** 收拾掉这一次拖动留下的所有痕迹 */
     private void clearDragState() {
-        dragging = false;
         dragKind = null;
         dragCount = 0;
         dragFromRow = -1;
         dragFromWave = -1;
-        dragPoint = null;
         grid.setDragSource(-1, -1);
         grid.setDropTarget(-1, -1);
-        getGlassPane().repaint();
+        dragOverlay.clearDrag();
     }
 
     /**
@@ -1366,36 +1332,6 @@ public class LevelEditor extends JFrame implements EditorDragController {
         /** 每秒把状态栏上的时间换成最新的 */
         public void actionPerformed(ActionEvent event) {
             updateClock();
-        }
-    }
-
-    /** 在最上层绘制拖动物体，同时让鼠标穿透以便底层网格继续接收事件 */
-    private class DragGlassPane extends JComponent {
-        /** 一律回答"点不在我身上"，好让鼠标事件穿过去 */
-        public boolean contains(int x, int y) {
-            return false;
-        }
-
-        /** 画出跟着鼠标走的那只僵尸 */
-        protected void paintComponent(Graphics graphics) {
-            if (!dragging || dragPoint == null || dragKind == null) {
-                return;
-            }
-            Graphics2D painter = (Graphics2D) graphics.create();
-            painter.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON);
-            painter.setComposite(
-                AlphaComposite.getInstance(AlphaComposite.SRC_OVER, DRAG_ICON_ALPHA));
-
-            BufferedImage image = icons.icon(dragKind, DRAG_ICON_HEIGHT);
-            int left = dragPoint.x - image.getWidth() / 2;
-            int top = dragPoint.y - image.getHeight() / 2;
-            painter.drawImage(image, left, top, null);
-
-            if (dragCount > 1) {
-                drawDragCount(painter, image, left, top);
-            }
-            painter.dispose();
         }
     }
 

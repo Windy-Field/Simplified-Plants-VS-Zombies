@@ -131,6 +131,7 @@ public class SelfCheckTest {
         AlmanacTest.run(assets, project);
         ConveyorRegressionTest.run(assets, project);
         AudioTest.run(assets, project);
+        OopArchitectureTest.run(assets, project);
         checkInteraction(assets, project);
         checkLevelEditor(assets, project);
 

@@ -2,6 +2,7 @@ package pvz.audio;
 
 import java.util.Random;
 import pvz.world.Layout;
+import pvz.zombie.ArmorMaterial;
 import pvz.zombie.Zombie;
 
 /**
@@ -245,11 +246,11 @@ public final class SoundEffect {
      */
     public static String hitSoundFor(Zombie zombie, Random random) {
         if (zombie.helmet) {
-            if (zombie.name.equals("BucketheadZombie")
-                    || zombie.name.equals("FootballZombie")) {
+            ArmorMaterial material = zombie.armorMaterial();
+            if (material == ArmorMaterial.METAL) {
                 return pickRandom(SHIELD_HIT_SOUNDS, random);
             }
-            if (zombie.name.equals("ConeheadZombie")) {
+            if (material == ArmorMaterial.PLASTIC) {
                 return PLASTIC_HIT;
             }
         }

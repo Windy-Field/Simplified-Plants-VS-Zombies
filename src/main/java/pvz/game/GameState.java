@@ -8,6 +8,7 @@ import pvz.plant.Card;
 import pvz.plant.Plant;
 import pvz.world.Bullet;
 import pvz.world.Car;
+import pvz.world.GameEntity;
 import pvz.world.Layout;
 import pvz.world.Sprite;
 import pvz.world.Sun;
@@ -239,32 +240,27 @@ public class GameState {
      * 画面不受影响——渲染时本来就会跳过 alive 为假的物体
      */
     public void reapDeadObjects() {
-        removeDeadSprites(plants);
-        removeDeadSprites(zombies);
-        removeDeadSprites(bullets);
-        removeDeadSprites(effects);
-        removeDeadSprites(heads);
-        removeDeadSprites(suns);
-        // 小推车不是 Sprite 的子类，所以它单独走一遍；逻辑和上面完全一样
-        for (int position = cars.size() - 1; position >= 0; position = position - 1) {
-            if (!cars.get(position).alive) {
-                cars.remove(position);
-            }
-        }
+        removeDeadEntities(plants);
+        removeDeadEntities(zombies);
+        removeDeadEntities(bullets);
+        removeDeadEntities(effects);
+        removeDeadEntities(heads);
+        removeDeadEntities(suns);
+        removeDeadEntities(cars);
     }
 
     /**
-     * 从清单里删掉所有已经死掉的精灵
+     * 从清单里删掉所有已经死掉的实体
      *
      * 从后往前删：删掉第 position 个之后，它前面的元素下标都不变，
      * 所以倒着走不会漏掉任何一个
      *
-     * 参数：sprites 是要清理的精灵清单，直接改在原清单上
+     * 参数：entities 是要清理的实体清单，直接改在原清单上
      */
-    private static void removeDeadSprites(List<? extends Sprite> sprites) {
-        for (int position = sprites.size() - 1; position >= 0; position = position - 1) {
-            if (!sprites.get(position).alive) {
-                sprites.remove(position);
+    private static void removeDeadEntities(List<? extends GameEntity> entities) {
+        for (int position = entities.size() - 1; position >= 0; position = position - 1) {
+            if (!entities.get(position).isAlive()) {
+                entities.remove(position);
             }
         }
     }

@@ -1,5 +1,6 @@
 package pvz.zombie;
 
+import pvz.audio.SoundEffect;
 import pvz.world.Layout;
 
 /**
@@ -13,15 +14,20 @@ public final class ZombieCatalog {
     /** 编辑器目前支持的僵尸资料 */
     public static final ZombieDefinition[] DEFINITIONS = {
         new ZombieDefinition("Zombie", Layout.NORMAL_ZOMBIE_HEALTH, false, true, 1, 1, null, null),
-        new ZombieDefinition("ConeheadZombie", Layout.CONEHEAD_ZOMBIE_HEALTH, true, true, 1, 1, null, null),
-        new ZombieDefinition("BucketheadZombie", Layout.BUCKETHEAD_ZOMBIE_HEALTH, true, true, 1, 1, null, null),
+        new ZombieDefinition("ConeheadZombie", Layout.CONEHEAD_ZOMBIE_HEALTH, true, true, 1, 1,
+            null, null, "Zombie", null, ArmorMaterial.PLASTIC, "ZombieHead", null),
+        new ZombieDefinition("BucketheadZombie", Layout.BUCKETHEAD_ZOMBIE_HEALTH, true, true, 1, 1,
+            null, null, "Zombie", null, ArmorMaterial.METAL, "ZombieHead", null),
         new ZombieDefinition("FlagZombie", Layout.NORMAL_ZOMBIE_HEALTH, false, false, 1, 1, null, null),
-        new ZombieDefinition("NewspaperZombie", Layout.NEWSPAPER_ZOMBIE_HEALTH, true, false, 1, 2, null, null),
+        new ZombieDefinition("NewspaperZombie", Layout.NEWSPAPER_ZOMBIE_HEALTH, true, false, 1, 2,
+            null, null, "NewspaperZombieNoPaper", "NewspaperZombieLostHead",
+            ArmorMaterial.NONE, "NewspaperZombieHead", SoundEffect.NEWSPAPER_RARRGH),
         new ZombieDefinition("JokerZombie", Layout.JOKER_ZOMBIE_HEALTH, false, false, 1, 1,
             "JokerZombie", "JokerZombieExplode"),
         new ZombieDefinition("FootballZombie", Layout.FOOTBALL_ZOMBIE_HEALTH,
             true, false, 1.5, 1.5, null, null,
-            "FootballZombieOrnLost", "FootballZombieLostHead"),
+            "FootballZombieOrnLost", "FootballZombieLostHead",
+            ArmorMaterial.METAL, "ZombieHead", null),
         new ZombieDefinition("Gargantuar", Layout.GARGANTUAR_HEALTH,
             false, false, Layout.GARGANTUAR_SPEED, Layout.GARGANTUAR_SPEED, null, null),
         new ZombieDefinition("Imp", Layout.IMP_HEALTH,

@@ -1,7 +1,6 @@
 package pvz.game;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -27,15 +26,29 @@ import pvz.zombie.Zombie;
  * 想调整画面效果时不用在游戏逻辑里翻找
  */
 public class GameRenderer {
-    /** 调试框使用独立颜色，图例同时写出类型，避免只靠颜色判断 */
-    private static final Color PLANT_DEBUG_COLOR = new Color(68, 235, 114);
-    private static final Color ZOMBIE_DEBUG_COLOR = new Color(255, 93, 86);
-    private static final Color HYPNO_DEBUG_COLOR = new Color(78, 225, 240);
-    private static final Color BULLET_DEBUG_COLOR = new Color(255, 227, 74);
-    private static final Color SUN_DEBUG_COLOR = new Color(255, 161, 62);
+    /** 主菜单图片截取横向区间和冒险按钮原图裁剪尺寸 */
+    private static final int MENU_CROP_LEFT = 80;
+    private static final int MENU_CROP_RIGHT = 880;
+    private static final int MENU_BUTTON_SOURCE_WIDTH = 165;
+    private static final int MENU_BUTTON_SOURCE_HEIGHT = 70;
+
+    /** 返回选关文字、水印及加速按钮配色 */
+    private static final Color RETURN_TEXT_COLOR = new Color(255, 239, 163);
+    private static final Color WATERMARK_COLOR = new Color(255, 255, 255, 130);
+    private static final Color SPEED_NORMAL_FACE = new Color(60, 60, 100);
+    private static final Color SPEED_BOOST_FACE = new Color(190, 60, 45);
+    private static final Color SPEED_BORDER_COLOR = new Color(234, 233, 171);
+
+    /** 保龄球每移动一步旋转的角度以及铲子挥动角度范围 */
+    private static final int BOWLING_DEGREES_PER_STEP = 30;
+    private static final int SHOVEL_SWING_START_DEGREES = -55;
+    private static final int SHOVEL_SWING_SPAN_DEGREES = 110;
 
     /** 提供图片素材 */
     private final Assets assets;
+
+    /** 负责绘制开发者模式下的调试网格与碰撞箱 */
+    private final DeveloperOverlayRenderer developerOverlayRenderer;
 
     /**
      * 创建绘图器
@@ -44,6 +57,7 @@ public class GameRenderer {
      */
     public GameRenderer(Assets assets) {
         this.assets = assets;
+        developerOverlayRenderer = new DeveloperOverlayRenderer(assets);
     }
 
     /**
@@ -74,7 +88,7 @@ public class GameRenderer {
             } else {
                 drawPlay(painter, time, state);
                 if (developerMode) {
-                    drawDeveloperOverlay(painter, time, state);
+                    developerOverlayRenderer.draw(painter, time, state);
                 }
             }
         }
@@ -91,7 +105,7 @@ public class GameRenderer {
         int height = Layout.RETURN_SELECTION_HEIGHT;
         painter.drawImage(assets.image("LevelButton"), left, top, width, height, null);
         painter.setFont(new Font("SansSerif", Font.BOLD, 15));
-        painter.setColor(new Color(255, 239, 163));
+        painter.setColor(RETURN_TEXT_COLOR);
         String text = "返回选关";
         java.awt.FontMetrics metrics = painter.getFontMetrics();
         int textLeft = left + (width - metrics.stringWidth(text)) / 2;
@@ -108,7 +122,7 @@ public class GameRenderer {
     private void drawMenu(Graphics2D painter, long time, GameState state) {
         BufferedImage menu = assets.image("MainMenu");
         painter.drawImage(menu, 0, 0, Layout.WINDOW_WIDTH, Layout.WINDOW_HEIGHT,
-            80, 0, 880, Layout.WINDOW_HEIGHT, null);
+            MENU_CROP_LEFT, 0, MENU_CROP_RIGHT, Layout.WINDOW_HEIGHT, null);
 
         // 点了冒险模式之后按钮会一闪一闪，两张图交替显示做成的
         String option = "Adventure_0";
@@ -122,7 +136,8 @@ public class GameRenderer {
         BufferedImage button = assets.image(option);
         painter.drawImage(button, Layout.MENU_BUTTON_LEFT, Layout.MENU_BUTTON_TOP,
             Layout.MENU_BUTTON_LEFT + Layout.MENU_BUTTON_WIDTH,
-            Layout.MENU_BUTTON_TOP + Layout.MENU_BUTTON_HEIGHT, 0, 0, 165, 70, null);
+            Layout.MENU_BUTTON_TOP + Layout.MENU_BUTTON_HEIGHT,
+            0, 0, MENU_BUTTON_SOURCE_WIDTH, MENU_BUTTON_SOURCE_HEIGHT, null);
         BufferedImage book = assets.image("AlmanacMenu");
         // 原素材上下是两种按钮状态，只取上半部，避免同时画出两本书
         painter.drawImage(book, Layout.ALMANAC_BUTTON_LEFT, Layout.ALMANAC_BUTTON_TOP,
@@ -496,174 +511,6 @@ public class GameRenderer {
     }
 
     /**
-     * 在试玩画面上叠加草坪网格、碰撞箱和当前战斗状态
-     *
-     * 参数：painter 是画笔；time 是当前游戏时刻；state 是游戏数据
-     */
-    private void drawDeveloperOverlay(Graphics2D painter, long time, GameState state) {
-        Graphics2D debugPainter = (Graphics2D) painter.create();
-        debugPainter.setFont(new Font("SansSerif", Font.BOLD, 12));
-        debugPainter.setStroke(new BasicStroke(2));
-
-        drawDebugGrid(debugPainter);
-        drawDebugEntities(debugPainter, time, state);
-        drawDebugSummary(debugPainter, state);
-        debugPainter.dispose();
-    }
-
-    /**
-     * 标出种植和爆炸规则所使用的行列边界
-     *
-     * 参数：painter 是调试画笔
-     */
-    private void drawDebugGrid(Graphics2D painter) {
-        int right = Layout.GRID_LEFT + Layout.COLUMN_COUNT * Layout.CELL_WIDTH;
-        int bottom = Layout.LAWN_TOP + Layout.ROW_COUNT * Layout.CELL_HEIGHT;
-        painter.setStroke(new BasicStroke(1));
-        painter.setColor(new Color(255, 255, 255, 115));
-
-        for (int column = 0; column <= Layout.COLUMN_COUNT; column = column + 1) {
-            int left = Layout.GRID_LEFT + column * Layout.CELL_WIDTH;
-            painter.drawLine(left, Layout.LAWN_TOP, left, bottom);
-        }
-        for (int row = 0; row <= Layout.ROW_COUNT; row = row + 1) {
-            int top = Layout.LAWN_TOP + row * Layout.CELL_HEIGHT;
-            painter.drawLine(Layout.GRID_LEFT, top, right, top);
-        }
-        painter.setStroke(new BasicStroke(2));
-    }
-
-    /**
-     * 画出场上实体实际参与碰撞的矩形和血量
-     *
-     * 参数：painter 是调试画笔；time 是游戏时刻；state 是游戏数据
-     */
-    private void drawDebugEntities(Graphics2D painter, long time, GameState state) {
-        for (Plant plant : state.plants) {
-            if (plant.alive) {
-                drawDebugBox(painter, plant.collisionBox(assets, time),
-                    PLANT_DEBUG_COLOR, "植物 " + plant.health);
-            }
-        }
-        for (Zombie zombie : state.zombies) {
-            if (!zombie.alive) {
-                continue;
-            }
-            Color color = ZOMBIE_DEBUG_COLOR;
-            String label = "僵尸 " + zombie.health;
-            if (zombie.hypno) {
-                color = HYPNO_DEBUG_COLOR;
-                label = "魅惑 " + zombie.health;
-            }
-            drawDebugBox(painter, zombie.collisionBox(assets, time), color, label);
-        }
-        for (Bullet bullet : state.bullets) {
-            if (bullet.alive && !bullet.exploded) {
-                drawDebugBox(painter, bullet.collisionBox(assets, time),
-                    BULLET_DEBUG_COLOR, "子弹");
-            }
-        }
-        for (Sun sun : state.suns) {
-            if (sun.alive) {
-                drawDebugBox(painter, sun.collisionBox(assets, time),
-                    SUN_DEBUG_COLOR, "阳光 " + sun.value);
-            }
-        }
-    }
-
-    /**
-     * 画一个碰撞箱，在框上方标出对象类型及血量
-     *
-     * 参数：painter 是调试画笔；box 是对象的真实碰撞矩形；
-     * color 是分类颜色；label 是类型和数值说明
-     */
-    private void drawDebugBox(Graphics2D painter, Rectangle box,
-            Color color, String label) {
-        // 完全离开窗口的实体不应在屏幕边缘留下调试标签
-        if (box.getMaxX() <= 0 || box.x >= Layout.WINDOW_WIDTH) {
-            return;
-        }
-        if (box.getMaxY() <= 0 || box.y >= Layout.WINDOW_HEIGHT) {
-            return;
-        }
-
-        painter.setColor(color);
-        painter.drawRect(box.x, box.y, box.width, box.height);
-
-        int textWidth = painter.getFontMetrics().stringWidth(label);
-        int labelLeft = box.x;
-        if (labelLeft < 0) {
-            labelLeft = 0;
-        }
-        if (labelLeft + textWidth + 6 > Layout.WINDOW_WIDTH) {
-            labelLeft = Layout.WINDOW_WIDTH - textWidth - 6;
-        }
-
-        int labelTop = box.y - 17;
-        if (labelTop < Layout.GRID_TOP) {
-            labelTop = box.y + box.height + 1;
-        }
-        if (labelTop + 16 > Layout.WINDOW_HEIGHT) {
-            labelTop = Layout.WINDOW_HEIGHT - 16;
-        }
-        painter.setColor(new Color(0, 0, 0, 200));
-        painter.fillRect(labelLeft, labelTop, textWidth + 6, 16);
-        painter.setColor(color);
-        painter.drawString(label, labelLeft + 3, labelTop + 12);
-    }
-
-    /**
-     * 显示本关进度、场上数量与碰撞箱颜色图例
-     *
-     * 参数：painter 是调试画笔；state 是游戏数据
-     */
-    private void drawDebugSummary(Graphics2D painter, GameState state) {
-        int left = 452;
-        int top = 90;
-        painter.setColor(new Color(0, 0, 0, 195));
-        painter.fillRect(left, top, 340, 66);
-        painter.setFont(new Font("SansSerif", Font.BOLD, 12));
-        painter.setColor(Color.WHITE);
-
-        long elapsedSeconds = (state.time - state.playStart) / 1000;
-        String progress = "调试  第" + (state.levelNumber + 1) + "关  "
-            + elapsedSeconds + "秒  出怪 " + state.nextSpawnIndex
-            + "/" + state.schedule.size();
-        painter.drawString(progress, left + 8, top + 16);
-
-        int plantCount = 0;
-        for (Plant plant : state.plants) {
-            if (plant.alive) {
-                plantCount = plantCount + 1;
-            }
-        }
-        int zombieCount = 0;
-        for (Zombie zombie : state.zombies) {
-            if (zombie.alive) {
-                zombieCount = zombieCount + 1;
-            }
-        }
-        int bulletCount = 0;
-        for (Bullet bullet : state.bullets) {
-            if (bullet.alive) {
-                bulletCount = bulletCount + 1;
-            }
-        }
-        int sunCount = 0;
-        for (Sun sun : state.suns) {
-            if (sun.alive) {
-                sunCount = sunCount + 1;
-            }
-        }
-
-        String counts = "植物 " + plantCount + "  僵尸 " + zombieCount
-            + "  子弹 " + bulletCount + "  阳光 " + sunCount;
-        painter.drawString(counts, left + 8, top + 36);
-        painter.drawString("绿 植物  红 僵尸  青 魅惑  黄 子弹  橙 阳光",
-            left + 8, top + 55);
-    }
-
-    /**
      * 在右下角画作者水印
      *
      * 画在草坪下方的石路条上，那里本来没有别的东西，所以不挡视线
@@ -674,7 +521,7 @@ public class GameRenderer {
     private void drawWatermark(Graphics2D painter) {
         painter.setFont(new Font("SansSerif", Font.BOLD, Layout.WATERMARK_FONT_SIZE));
         // 半透明的浅灰：看得见，但不会抢走游戏画面的注意力
-        painter.setColor(new Color(255, 255, 255, 130));
+        painter.setColor(WATERMARK_COLOR);
 
         // 右对齐：先量出文字宽度，再从右边界往左退这么多
         int textWidth = painter.getFontMetrics().stringWidth(Layout.WATERMARK_TEXT);
@@ -694,13 +541,13 @@ public class GameRenderer {
         int width = Layout.SPEED_BUTTON_WIDTH;
         int height = Layout.SPEED_BUTTON_HEIGHT;
 
-        Color face = new Color(60, 60, 100);
+        Color face = SPEED_NORMAL_FACE;
         if (state.speedMultiplier != Layout.SPEED_MULTIPLIERS[0]) {
-            face = new Color(190, 60, 45);
+            face = SPEED_BOOST_FACE;
         }
         painter.setColor(face);
         painter.fillRect(left, top, width, height);
-        painter.setColor(new Color(234, 233, 171));
+        painter.setColor(SPEED_BORDER_COLOR);
         painter.drawRect(left, top, width - 1, height - 1);
 
         String text = Layout.speedLabelFor(state.speedMultiplier);
@@ -795,7 +642,7 @@ public class GameRenderer {
         // 每滚一帧转 30 度，看起来就像在地上滚
         // Java 的纵坐标向下，所以正角度在屏幕上看是顺时针；球往右滚就该顺时针转
         long frames = (time - plant.placed) / Layout.BOWLING_MOVE_INTERVAL;
-        double angle = Math.toRadians(30 * frames);
+        double angle = Math.toRadians(BOWLING_DEGREES_PER_STEP * frames);
 
         Graphics2D rotated = (Graphics2D) painter.create();
         rotated.rotate(angle, centerX, centerY);
@@ -810,9 +657,9 @@ public class GameRenderer {
      * 两边得用同一组数字，不然阳光又会飞到框外面去
      */
     private void drawSunNumber(Graphics2D painter, int amount, int x, int y) {
-        painter.setColor(new Color(234, 233, 171));
+        painter.setColor(SPEED_BORDER_COLOR);
         painter.fillRect(x, y, Layout.CARD_BAR_SUN_WIDTH, Layout.CARD_BAR_SUN_HEIGHT);
-        painter.setColor(new Color(60, 60, 100));
+        painter.setColor(SPEED_NORMAL_FACE);
         painter.setFont(new Font("SansSerif", Font.PLAIN, Layout.SUN_NUMBER_FONT_SIZE));
         String text = Integer.toString(amount);
         int width = painter.getFontMetrics().stringWidth(text);
@@ -901,7 +748,8 @@ public class GameRenderer {
         BufferedImage shovel = assets.image("shovel");
         long elapsed = time - state.shovelSwingStart;
         double progress = (double) elapsed / Layout.SHOVEL_SWING_DURATION;
-        double angle = Math.toRadians(-55 + 110 * progress);
+        double angle = Math.toRadians(
+            SHOVEL_SWING_START_DEGREES + SHOVEL_SWING_SPAN_DEGREES * progress);
         double centerX = state.shovelSwingX;
         double centerY = state.shovelSwingY;
 

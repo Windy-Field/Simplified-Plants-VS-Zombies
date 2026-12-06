@@ -10,7 +10,7 @@ import java.awt.image.BufferedImage;
  * 它负责三件事：记住位置、按时间播放动画、算出碰撞矩形
  * 子类只要换不同的素材名，就能变成不同的东西
  */
-public class Sprite {
+public class Sprite implements GameEntity {
     /** 素材名，同时也是动画名的起点 */
     public String name;
 
@@ -59,6 +59,15 @@ public class Sprite {
         BufferedImage image = picture(assets, 0);
         x = center - image.getWidth() / 2.0;
         y = bottom - image.getHeight();
+    }
+
+    /**
+     * 判断这个精灵是否仍然存活
+     *
+     * 返回：存活返回真
+     */
+    public boolean isAlive() {
+        return alive;
     }
 
     /**

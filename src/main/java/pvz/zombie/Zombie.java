@@ -106,21 +106,35 @@ public class Zombie extends Sprite {
     public double flightTargetX;
     public double flightTargetY;
 
+    /** 驱动这只僵尸不同状态行为的策略对象 */
+    private final ZombieBehavior behavior;
+
     /**
      * 创建一只僵尸，从屏幕右侧进场
      *
      * 参数：kind 是品种名；row 是所在行；bottom 是脚下的纵坐标；assets 提供图片
      */
     public Zombie(String kind, int row, int bottom, Assets assets) {
+        this(kind, row, bottom, assets, ZombieBehaviorRegistry.behaviorFor(kind));
+    }
+
+    /**
+     * 使用指定行为策略创建一只僵尸
+     *
+     * 参数：kind 是品种名；row 是所在行；bottom 是脚下的纵坐标；
+     *       assets 提供图片；behavior 是外部注入的僵尸行为策略
+     */
+    public Zombie(String kind, int row, int bottom, Assets assets, ZombieBehavior behavior) {
         super(kind, Layout.ZOMBIE_START_X, bottom, row,
             ZombieCatalog.definitionOf(kind).maxHealth, assets);
         ZombieDefinition definition = ZombieCatalog.definitionOf(kind);
+        this.behavior = behavior;
         BufferedImage image = picture(assets, 0);
         x = Layout.ZOMBIE_START_X - image.getWidth() / 2.0;
         y = bottom - image.getHeight();
 
-        if (isGargantuar()) {
-            // 巨人画布留白较大，按实际脚底对齐地面，不能按整张画布底边对齐
+        if (this.behavior.alignFeetOnSpawn()) {
+            // 巨人等留白较大的素材按实际脚底对齐地面
             Rectangle body = bounds(assets, 0);
             y = y + bottom - body.getMaxY();
         }
@@ -132,78 +146,31 @@ public class Zombie extends Sprite {
     }
 
     /**
+     * 返回这只僵尸使用的行为策略
+     *
+     * 返回：对应的僵尸行为策略
+     */
+    public ZombieBehavior behavior() {
+        return behavior;
+    }
+
+    /**
+     * 返回这只僵尸的防具材质
+     *
+     * 返回：防具材质枚举值
+     */
+    public ArmorMaterial armorMaterial() {
+        return ZombieCatalog.definitionOf(name).armorMaterial;
+    }
+
+    /**
      * 根据当前状态挑出该播哪个动画
      *
      * 参数：fight 表示此刻是否正在啃植物或打僵尸
      * 返回：对应的动画名
      */
     public String stateAnimation(boolean fight) {
-        // TODO【15-僵尸状态动画】：换装动画先通过 ZombieDefinition 的 helmetLostAnimation 和 headLostAnimation 配置
-        // 只有资料表达不了的状态切换才在这里增加判断，并确认行走和攻击两种动画都已登记
-        if (isGargantuar()) {
-            String base = "Gargantuar";
-            if (impThrown) {
-                base = "GargantuarNoImp";
-            }
-            return animationWithAttack(base, fight);
-        }
-        if (isImp()) {
-            return animationWithAttack("Imp", fight);
-        }
-        ZombieDefinition zombieDefinition = definition();
-        // 有专属立绘的品种（比如小丑）先用它，不走后面那套"名字加后缀"的规律
-        if (zombieDefinition.idleAnimation != null) {
-            return zombieDefinition.idleAnimation;
-        }
-
-        // 还戴着头盔的僵尸，动图已经把头盔画进身体里了
-        if (helmet) {
-            return animationWithAttack(name, fight);
-        }
-
-        // 掉了臂的普通僵尸、路障和铁桶换成独臂那套图
-        // 注意放在 helmet 判断之后：还戴着帽子时用的是把帽子画进身体的那套图，
-        // 那时还没有独臂素材可用
-        if (hasNoArmArt()) {
-            String base = "ZombieNoArm";
-            if (headLost) {
-                base = base + "LostHead";
-            }
-            return animationWithAttack(base, fight);
-        }
-
-        String base = name;
-        if (zombieDefinition.helmetLostAnimation != null) {
-            base = zombieDefinition.helmetLostAnimation;
-        } else if (name.equals("ConeheadZombie") || name.equals("BucketheadZombie")) {
-            // 路障和铁桶没有掉帽子后的专属图，用普通僵尸的身体
-            base = "Zombie";
-        }
-        // 报纸僵尸掉报纸之后要用 NoPaper 那套图
-        if (name.equals("NewspaperZombie") && !headLost) {
-            base = "NewspaperZombieNoPaper";
-        }
-        if (headLost) {
-            if (zombieDefinition.headLostAnimation != null) {
-                base = zombieDefinition.headLostAnimation;
-            } else {
-                base = base + "LostHead";
-            }
-        }
-        return animationWithAttack(base, fight);
-    }
-
-    /**
-     * 根据是否正在啃食，返回基础动画名或对应的攻击动画名
-     *
-     * 参数：base 是基础动画名；fight 表示是否正在攻击
-     * 返回：应该播放的动画名
-     */
-    private String animationWithAttack(String base, boolean fight) {
-        if (fight) {
-            return base + "Attack";
-        }
-        return base;
+        return behavior.stateAnimation(this, fight);
     }
 
     /**
@@ -214,7 +181,7 @@ public class Zombie extends Sprite {
      *
      * 返回：掉了臂并且有独臂图时返回真
      */
-    private boolean hasNoArmArt() {
+    public boolean hasNoArmArt() {
         if (!armLost) {
             return false;
         }
@@ -228,8 +195,6 @@ public class Zombie extends Sprite {
      *       被炸死要换成 BoomDie 那套灰烬图
      */
     public void die(Assets assets, long time, boolean explosion) {
-        // TODO【16-僵尸死亡动画】：普通专属死亡图按内部名加 Die 或 BoomDie 登记，deathAnimation 会自动查找
-        // abilityAnimation 会替换普通死亡流程，只有开盒等特殊能力需要它，新增能力还要在行为代码中实现效果
         if (dying && deathAnimationStarted) {
             return;
         }
@@ -241,54 +206,9 @@ public class Zombie extends Sprite {
         airborne = false;
         deathTime = time;
 
-        if (isGargantuar()) {
-            String next = "GargantuarDie";
-            if (impThrown) {
-                next = "GargantuarNoImpDie";
-            }
-            frameInterval = animationIntervalFor(next);
-            change(next, assets, time);
-            return;
-        }
-
-        // 资料里写了专属死亡动画的品种（比如小丑），无论因为什么死亡都先播它
-        String replacement = definition().abilityAnimation;
-        if (replacement != null) {
-            frameInterval = animationIntervalFor(replacement);
-            change(replacement, assets, time);
-            return;
-        }
-
-        String next = deathAnimation(assets, explosion);
-        // 独臂僵尸有自己的一套倒地动作；被炸死时仍然用通用的灰烬图，
-        // 因为那套图是所有僵尸共用的
-        if (!explosion && hasNoArmArt()) {
-            next = "ZombieNoArmDie";
-        }
-
+        String next = behavior.deathAnimation(this, assets, explosion);
         frameInterval = animationIntervalFor(next);
         change(next, assets, time);
-    }
-
-    /**
-     * 根据死亡方式选本品种的素材；缺少专属素材时使用通用素材
-     *
-     * 参数：assets 是已加载的素材；explosion 表示是否被炸死
-     * 返回：应该播放的死亡动画名
-     */
-    private String deathAnimation(Assets assets, boolean explosion) {
-        String suffix = "Die";
-        if (explosion) {
-            suffix = "BoomDie";
-        }
-        String preferred = name + suffix;
-        if (assets.hasAnimation(preferred)) {
-            return preferred;
-        }
-        if (explosion) {
-            return "BoomDie";
-        }
-        return "ZombieDie";
     }
 
     /**
@@ -313,9 +233,9 @@ public class Zombie extends Sprite {
         return name.equals("Imp");
     }
 
-    /** 返回是否使用普通僵尸的掉臂、掉头流程；巨人和小鬼直接播放自己的死亡图 */
+    /** 返回是否使用普通僵尸的掉臂、掉头流程；特殊品种由各自行为策略控制 */
     public boolean usesStandardDamageStates() {
-        return !hasOwnAnimation() && !isGargantuar() && !isImp();
+        return behavior.usesStandardDamageStates();
     }
 
     /**
@@ -388,11 +308,7 @@ public class Zombie extends Sprite {
         if (dying) {
             return bounds(assets, time);
         }
-        String walking = stateAnimation(false);
-        if (isGargantuar()) {
-            // 投出小鬼后身体位置不变，碰撞盒继续用同一段行走图，避免换图时跳动
-            walking = "Gargantuar";
-        }
+        String walking = behavior.collisionAnimation(this);
         int[] visible = assets.animationBounds(walking);
         int visibleLeft = visible[0];
         int visibleTop = visible[1];

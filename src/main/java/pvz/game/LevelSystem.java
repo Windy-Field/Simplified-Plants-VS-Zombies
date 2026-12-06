@@ -10,6 +10,7 @@ import pvz.world.Layout;
 import pvz.world.Sprite;
 import pvz.world.Sun;
 import pvz.zombie.Zombie;
+import pvz.zombie.ZombieFactory;
 import pvz.zombie.ZombieSpawn;
 
 /**
@@ -19,6 +20,16 @@ import pvz.zombie.ZombieSpawn;
  * 植物由 PlantActions 更新，僵尸由 ZombieActions 更新，其余碰撞与效果由 CombatSystem 处理
  */
 public class LevelSystem {
+    /** 触发最后一波警报所需的最少关卡总出怪数和进度百分比 */
+    private static final int FINAL_WAVE_MIN_ZOMBIES = 8;
+    private static final int FINAL_WAVE_PROGRESS_PERCENT = 85;
+
+    /** 僵尸环境低吼的首次随机等待与后续随机间隔范围（毫秒） */
+    private static final int INITIAL_GROAN_MIN_DELAY = 6000;
+    private static final int INITIAL_GROAN_RANDOM_SPAN = 5000;
+    private static final int NEXT_GROAN_MIN_DELAY = 8000;
+    private static final int NEXT_GROAN_RANDOM_SPAN = 6000;
+
     /** 当前关卡的所有运行数据 */
     private final GameState state;
 
@@ -28,6 +39,9 @@ public class LevelSystem {
     /** 用于随机行、天空阳光位置和传送带卡片 */
     private final Random random;
 
+    /** 战斗事件发布总线，用于通知首只僵尸和最后一波警报 */
+    private final BattleEventBus eventBus;
+
     /**
      * 创建关卡系统
      *
@@ -36,9 +50,28 @@ public class LevelSystem {
      */
     public LevelSystem(GameState gameState, Assets originalAssets,
             Random randomGenerator) {
+        this(gameState, originalAssets, randomGenerator, createDefaultEventBus());
+    }
+
+    /**
+     * 使用指定事件总线创建关卡系统
+     *
+     * 参数：gameState 是当前游戏状态；originalAssets 是素材管理器；
+     *       randomGenerator 是随机数生成器；battleEventBus 是事件发布总线
+     */
+    public LevelSystem(GameState gameState, Assets originalAssets,
+            Random randomGenerator, BattleEventBus battleEventBus) {
         state = gameState;
         assets = originalAssets;
         random = randomGenerator;
+        eventBus = battleEventBus;
+    }
+
+    /** 构建并挂载默认游戏观察者的事件总线 */
+    private static BattleEventBus createDefaultEventBus() {
+        BattleEventBus bus = new BattleEventBus();
+        bus.attach(new GameBattleObserver());
+        return bus;
     }
 
     /**
@@ -64,19 +97,18 @@ public class LevelSystem {
                 targetRow = random.nextInt(Layout.ROW_COUNT);
             }
             int bottom = Layout.ZOMBIE_FOOT_BASE + targetRow * Layout.CELL_HEIGHT;
-            Zombie zombie = new Zombie(spawn.name, targetRow, bottom, assets);
-            zombie.animationStart = state.time;
+            Zombie zombie = ZombieFactory.create(spawn.name, targetRow, bottom, assets, state.time);
             state.zombies.add(zombie);
             state.nextSpawnIndex = state.nextSpawnIndex + 1;
             if (!state.firstZombieAlertPlayed) {
                 state.firstZombieAlertPlayed = true;
-                state.audio.playEffect(SoundEffect.AWOOGA);
+                eventBus.notifyFirstZombieSpawned(state);
             }
-            if (!state.finalWaveAlertPlayed && state.schedule.size() >= 8) {
-                int finalThreshold = state.schedule.size() * 85 / 100;
+            if (!state.finalWaveAlertPlayed && state.schedule.size() >= FINAL_WAVE_MIN_ZOMBIES) {
+                int finalThreshold = state.schedule.size() * FINAL_WAVE_PROGRESS_PERCENT / 100;
                 if (state.nextSpawnIndex >= finalThreshold) {
                     state.finalWaveAlertPlayed = true;
-                    state.audio.playEffect(SoundEffect.FINAL_WAVE);
+                    eventBus.notifyFinalWaveReached(state);
                 }
             }
         }
@@ -163,14 +195,16 @@ public class LevelSystem {
             return;
         }
         if (state.nextGroanTime == 0) {
-            state.nextGroanTime = state.time + 6000 + random.nextInt(5000);
+            state.nextGroanTime = state.time + INITIAL_GROAN_MIN_DELAY
+                + random.nextInt(INITIAL_GROAN_RANDOM_SPAN);
             return;
         }
         if (state.time < state.nextGroanTime) {
             return;
         }
         state.audio.playRandomEffect(SoundEffect.GROAN_SOUNDS);
-        state.nextGroanTime = state.time + 8000 + random.nextInt(6000);
+        state.nextGroanTime = state.time + NEXT_GROAN_MIN_DELAY
+            + random.nextInt(NEXT_GROAN_RANDOM_SPAN);
     }
 
     /**

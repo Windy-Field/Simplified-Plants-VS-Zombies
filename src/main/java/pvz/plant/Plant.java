@@ -37,6 +37,9 @@ public class Plant extends Sprite {
     /** 窝瓜或食人花盯上的目标僵尸 */
     public Zombie target;
 
+    /** 驱动这株植物行为的策略对象 */
+    private final PlantBehavior behavior;
+
     /**
      * 种下一株植物，并按资料设置血量、位置和初始动画
      *
@@ -46,6 +49,18 @@ public class Plant extends Sprite {
      */
     public Plant(String kind, int center, int bottom, int row, int column,
                  Assets assets, long time, boolean day) {
+        this(kind, center, bottom, row, column, assets, time, day,
+            PlantBehaviorRegistry.behaviorFor(kind));
+    }
+
+    /**
+     * 使用指定行为策略种下一株植物
+     *
+     * 参数：kind、center、bottom、row、column、assets、time、day 与标准构造相同；
+     *       behavior 是外部注入的植物行为策略
+     */
+    public Plant(String kind, int center, int bottom, int row, int column,
+                 Assets assets, long time, boolean day, PlantBehavior behavior) {
         super(kind, center, bottom, row,
             PlantCatalog.definitionOf(kind).maxHealth, assets);
         PlantDefinition definition = PlantCatalog.definitionOf(kind);
@@ -56,16 +71,23 @@ public class Plant extends Sprite {
         placed = time;
         stateStart = time;
         animationStart = time;
+        this.behavior = behavior;
 
         // 蘑菇类在白天要睡觉，睡觉时换成带 Sleep 后缀的动画
         if (day && definition.sleepsAtDay) {
             sleeping = true;
             change(kind + "Sleep", assets, time);
         }
-        // 土豆雷刚种下是埋着的，要用 Init 动画表示还没出土
-        if (kind.equals("PotatoMine")) {
-            change("PotatoMineInit", assets, time);
-        }
+        this.behavior.onPlaced(this, assets, time);
+    }
+
+    /**
+     * 返回这株植物使用的行为策略对象
+     *
+     * 返回：对应的植物行为策略
+     */
+    public PlantBehavior behavior() {
+        return behavior;
     }
 
     // TODO【05-植物位置】：根部位置不正时在 PlantCatalog 中设置 rootShift 或 verticalShift

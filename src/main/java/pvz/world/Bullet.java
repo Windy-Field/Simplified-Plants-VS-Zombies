@@ -59,11 +59,9 @@ public class Bullet extends Sprite {
      * 参数：kind 是当前子弹名字
      */
     private void updateTypeData(String kind) {
-        damage = Layout.BULLET_DAMAGE;
-        if (kind.equals("PeaFire")) {
-            damage = Layout.FIRE_PEA_DAMAGE;
-        }
-        ice = kind.equals("PeaIce") || kind.equals("BulletMushRoom");
+        BulletDefinition definition = BulletCatalog.definitionOf(kind);
+        damage = definition.damage;
+        ice = definition.ice;
     }
 
     /**
@@ -103,10 +101,7 @@ public class Bullet extends Sprite {
     public void explode(Assets assets, long time) {
         exploded = true;
         hitTime = time;
-        String next = "PeaNormalExplode";
-        if (name.equals("BulletMushRoom")) {
-            next = "BulletMushRoomExplode";
-        }
-        change(next, assets, time);
+        BulletDefinition definition = BulletCatalog.definitionOf(name);
+        change(definition.explodeAnimation, assets, time);
     }
 }

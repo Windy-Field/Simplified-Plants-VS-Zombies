@@ -21,7 +21,7 @@ import pvz.world.Layout;
  * 那份约定是游戏和编辑器共用的，改格式只要改那一个地方
  * 这个类只管一件事——游戏要的 Level 对象长什么样
  */
-public class LevelLoader {
+public class LevelLoader implements LevelRepository {
     /** 提供关卡文件的位置 */
     private final Assets assets;
 

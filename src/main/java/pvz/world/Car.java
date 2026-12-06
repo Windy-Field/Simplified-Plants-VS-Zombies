@@ -9,7 +9,7 @@ import java.awt.image.BufferedImage;
  * 每一行开头都有一辆。僵尸走到头的时候它冲出去，把这一行的僵尸全碾死，
  * 相当于给玩家一次补救机会
  */
-public class Car {
+public class Car implements GameEntity {
     /** 车头当前的横坐标，一开始在屏幕左边外面 */
     public int x;
 
@@ -37,6 +37,15 @@ public class Car {
         this.row = row;
         x = Layout.CAR_START_X;
         bottom = Layout.CAR_FOOT_BASE + row * Layout.CELL_HEIGHT;
+    }
+
+    /**
+     * 判断小推车是否仍在场上
+     *
+     * 返回：未冲出屏幕返回真
+     */
+    public boolean isAlive() {
+        return alive;
     }
 
     /**

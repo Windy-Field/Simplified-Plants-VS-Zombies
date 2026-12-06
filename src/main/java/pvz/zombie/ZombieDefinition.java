@@ -45,6 +45,15 @@ public class ZombieDefinition {
     /** 掉头后播放的动画基础名；null 表示在原动画名后加 LostHead */
     public final String headLostAnimation;
 
+    /** 防具材质，用于受击时选择金属或塑料音效 */
+    public final ArmorMaterial armorMaterial;
+
+    /** 掉头后生成的独立脑袋动画名 */
+    public final String headAnimation;
+
+    /** 失去帽子或报纸时额外播放的音效名；null 表示不播放 */
+    public final String helmetLostSound;
+
     /**
      * 创建一种僵尸的完整固定资料
      *
@@ -72,6 +81,22 @@ public class ZombieDefinition {
             boolean hasNoArmArt, double speed, double speedAfterHelmet,
             String idleAnimation, String abilityAnimation,
             String helmetLostAnimation, String headLostAnimation) {
+        this(name, maxHealth, helmet, hasNoArmArt, speed, speedAfterHelmet,
+            idleAnimation, abilityAnimation, helmetLostAnimation, headLostAnimation,
+            ArmorMaterial.NONE, "ZombieHead", null);
+    }
+
+    /**
+     * 创建包含防具材质、掉头动画与掉装备音效的完整僵尸资料
+     *
+     * 参数：前十项与带专属动画的构造方法相同；armorMaterial 是防具材质；
+     * headAnimation 是掉出的脑袋动画名；helmetLostSound 是失去装备时播放的音效名
+     */
+    public ZombieDefinition(String name, int maxHealth, boolean helmet,
+            boolean hasNoArmArt, double speed, double speedAfterHelmet,
+            String idleAnimation, String abilityAnimation,
+            String helmetLostAnimation, String headLostAnimation,
+            ArmorMaterial armorMaterial, String headAnimation, String helmetLostSound) {
         this.name = name;
         this.maxHealth = maxHealth;
         this.helmet = helmet;
@@ -82,5 +107,8 @@ public class ZombieDefinition {
         this.abilityAnimation = abilityAnimation;
         this.helmetLostAnimation = helmetLostAnimation;
         this.headLostAnimation = headLostAnimation;
+        this.armorMaterial = armorMaterial;
+        this.headAnimation = headAnimation;
+        this.helmetLostSound = helmetLostSound;
     }
 }

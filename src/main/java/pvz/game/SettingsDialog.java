@@ -8,7 +8,8 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
-import pvz.audio.AudioManager;
+import pvz.audio.AudioService;
+import pvz.audio.AudioSettings;
 import pvz.audio.SoundEffect;
 import pvz.tools.TextDrawing;
 import pvz.world.Assets;
@@ -167,7 +168,7 @@ public class SettingsDialog {
      *
      * 参数：painter 是画笔；audio 提供当前音量和静音状态；mouseX 和 mouseY 用于按钮悬停反馈
      */
-    public void drawOverlay(Graphics2D painter, AudioManager audio, int mouseX, int mouseY) {
+    public void drawOverlay(Graphics2D painter, AudioSettings audio, int mouseX, int mouseY) {
         // 先压暗底层游戏画面，突出前方的设置石碑
         painter.setColor(BACKDROP_MASK);
         painter.fillRect(0, 0, Layout.WINDOW_WIDTH, Layout.WINDOW_HEIGHT);
@@ -190,7 +191,7 @@ public class SettingsDialog {
      *
      * 参数：x 和 y 是点击坐标；audio 用于实时调整音量
      */
-    public void mousePressed(int x, int y, AudioManager audio) {
+    public void mousePressed(int x, int y, AudioService audio) {
         if (hitTrack(MUSIC_TRACK).contains(x, y)) {
             draggingTarget = DRAG_MUSIC;
             audio.setMusicVolume(volumeFromX(MUSIC_TRACK, x));
@@ -219,7 +220,7 @@ public class SettingsDialog {
      *
      * 参数：x 和 y 是当前鼠标坐标；audio 用于实时生效
      */
-    public void mouseDragged(int x, int y, AudioManager audio) {
+    public void mouseDragged(int x, int y, AudioSettings audio) {
         if (draggingTarget == DRAG_MUSIC) {
             audio.setMusicVolume(volumeFromX(MUSIC_TRACK, x));
             return;
@@ -234,7 +235,7 @@ public class SettingsDialog {
      *
      * 参数：audio 用于播放试听音效
      */
-    public void mouseReleased(AudioManager audio) {
+    public void mouseReleased(AudioService audio) {
         if (draggingTarget == DRAG_EFFECT) {
             audio.playEffect(SoundEffect.POINTS);
         }
@@ -246,7 +247,7 @@ public class SettingsDialog {
      *
      * 参数：keyCode 是按键码；audio 用于切换静音或播提示音
      */
-    public void keyPressed(int keyCode, AudioManager audio) {
+    public void keyPressed(int keyCode, AudioService audio) {
         if (keyCode == KeyEvent.VK_ESCAPE || keyCode == KeyEvent.VK_O) {
             audio.playEffect(SoundEffect.BUTTON_CLICK);
             close();

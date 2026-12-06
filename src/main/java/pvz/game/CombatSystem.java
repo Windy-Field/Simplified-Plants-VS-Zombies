@@ -7,6 +7,8 @@ import pvz.audio.SoundEffect;
 import pvz.plant.Plant;
 import pvz.world.Assets;
 import pvz.world.Bullet;
+import pvz.world.BulletCatalog;
+import pvz.world.BulletDefinition;
 import pvz.world.Car;
 import pvz.world.Layout;
 import pvz.world.Sprite;
@@ -29,6 +31,9 @@ public class CombatSystem {
     /** 图片和动画资源 */
     private final Assets assets;
 
+    /** 战斗上下文，提供给僵尸行为策略和碰撞系统共用 */
+    private final BattleContext context;
+
     /** 所有僵尸共用的行为入口，按统一顺序处理普通动作与特殊动作 */
     private final ZombieActions zombieActions;
 
@@ -41,9 +46,19 @@ public class CombatSystem {
      * 参数：gameState 是当前游戏状态；assetManager 是素材管理器
      */
     public CombatSystem(GameState gameState, Assets assetManager) {
-        state = gameState;
-        assets = assetManager;
-        zombieActions = new ZombieActions(assets, state);
+        this(new GameBattleContext(assetManager, gameState));
+    }
+
+    /**
+     * 使用外部注入的战斗上下文创建战斗系统
+     *
+     * 参数：battleContext 提供场地对象、音效和事件通知
+     */
+    public CombatSystem(BattleContext battleContext) {
+        context = battleContext;
+        state = battleContext.state();
+        assets = battleContext.assets();
+        zombieActions = new ZombieActions(battleContext);
     }
 
     /** 推进一帧战斗中的僵尸、子弹、阳光、小推车和特效 */
@@ -79,11 +94,8 @@ public class CombatSystem {
                 continue;
             }
             if (plant.tryTransformBullet(bullet, assets, state.time)) {
-                if (bullet.name.equals("PeaFire")) {
-                    state.audio.playEffect(SoundEffect.FIRE_PEA);
-                } else {
-                    state.audio.playEffect(SoundEffect.IGNITE);
-                }
+                BulletDefinition definition = BulletCatalog.definitionOf(bullet.name);
+                context.soundPlayer().playEffect(definition.transformSound);
                 return;
             }
         }

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import pvz.world.Assets;
 import pvz.level.LevelLoader;
+import pvz.level.LevelRepository;
 import pvz.tools.TextDrawing;
 
 /** 管理选关页布局和绘制，关卡启动仍交给 Game，避免选关界面改变战斗数据 */
@@ -34,6 +35,7 @@ public class LevelSelection {
     private static final Color TITLE = new Color(255, 239, 163);
     private static final Color SELECTED = new Color(43, 105, 35);
     private final Assets assets;
+    private final LevelRepository levelRepository;
     private final List<Integer> levels = new ArrayList<Integer>();
     private final List<BufferedImage> covers = new ArrayList<BufferedImage>();
     private int selected;
@@ -41,7 +43,17 @@ public class LevelSelection {
 
     /** 参数 assets 用于查找关卡和原版素材，封面只在打开选关页时生成 */
     public LevelSelection(Assets assets) {
+        this(assets, new LevelLoader(assets));
+    }
+
+    /**
+     * 使用自定义关卡仓储创建选关管理器
+     *
+     * 参数：assets 提供界面素材；repository 提供关卡目录读取能力
+     */
+    public LevelSelection(Assets assets, LevelRepository repository) {
         this.assets = assets;
+        levelRepository = repository;
     }
 
     /** 参数 preferred 是希望选中的关卡；重新扫描文件，以便编辑器保存后立即看到新关卡 */
@@ -50,8 +62,7 @@ public class LevelSelection {
         covers.clear();
         selected = 0;
         LevelPreview preview = new LevelPreview(assets);
-        LevelLoader loader = new LevelLoader(assets);
-        List<Integer> numbers = loader.levelNumbers();
+        List<Integer> numbers = levelRepository.levelNumbers();
         for (int number : numbers) {
             if (number == preferred) {
                 selected = levels.size();

@@ -67,6 +67,9 @@ public class PlantDefinition {
     /** 这株植物可以提前索敌的前方格子数 */
     public final int forwardAttackRange;
 
+    /** 啃食并消灭这株植物的僵尸是否会被魅惑反转阵营 */
+    public final boolean hypnotizesEater;
+
     /**
      * 创建一种植物的完整固定资料
      *
@@ -82,6 +85,21 @@ public class PlantDefinition {
             PlantActionType actionType, boolean bowling, int sunCount,
             int forwardRange, int rootShift, int verticalShift, String attackAnimation,
             BulletTransformation[] transformations) {
+        this(name, cardPicture, cost, cooldown, maxHealth, sleepsAtDay, canBeEaten,
+            actionType, bowling, sunCount, forwardRange, rootShift, verticalShift,
+            attackAnimation, transformations, false);
+    }
+
+    /**
+     * 创建带有魅惑属性配置的植物固定资料
+     *
+     * 参数：前十五项与基础构造方法相同；hypnotizesEater 表示被吃掉后是否魅惑攻击者
+     */
+    public PlantDefinition(String name, String cardPicture, int cost, int cooldown,
+            int maxHealth, boolean sleepsAtDay, boolean canBeEaten,
+            PlantActionType actionType, boolean bowling, int sunCount,
+            int forwardRange, int rootShift, int verticalShift, String attackAnimation,
+            BulletTransformation[] transformations, boolean hypnotizesEater) {
         this.name = name;
         this.cardPicture = cardPicture;
         this.cost = cost;
@@ -97,6 +115,7 @@ public class PlantDefinition {
         bulletTransformations = transformations;
         this.sunCount = sunCount;
         forwardAttackRange = forwardRange;
+        this.hypnotizesEater = hypnotizesEater;
     }
 
     /**
